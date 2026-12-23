@@ -1,5 +1,13 @@
 # Histórico
 
+## 1.1 — em desenvolvimento
+- Copia todas as faixas de áudio compatíveis com MP4, sem misturá-las ou recodificá-las.
+- Limite configurável por `--limite-mb` e pasta existente por `--destino`, com 450 MB como padrão.
+- Valida entrada, espaço no destino, tamanho, cabeçalhos e codecs de cada parte; detecta mudanças de tamanho/data do original.
+- Publica a pasta de saída após validação e limpa temporários em falhas normais e Ctrl+C.
+- Aceita FFmpeg instalado no PATH e encaminha argumentos pelo lançador Windows.
+- Testes sintéticos de seis faixas de áudio, vídeo mudo, limite impossível, destino e cancelamento.
+
 ## 1.0 — 2026-12-23
 - Recuperação do divisor portátil utilizado no fluxo editorial do SEV Games.
 - Código original preservado, com criação da pasta do motor quando ausente.
