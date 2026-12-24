@@ -13,6 +13,9 @@
 - Adiciona a opção `--verificar-integridade` para decodificar todas as partes sem alterar os arquivos.
 - Amplia testes para manifesto, hashes de pacotes multifaixa, decodificação e falhas de validação.
 
+- Adiciona verificador independente do manifesto, com detecção de partes ausentes, extras e alteradas.
+- Adiciona empacotador ZIP reproduzível, opção de Python embarcado verificado por SHA-256 e roteiro de homologação Windows.
+
 ## 1.0 — 2026-12-23
 - Recuperação do divisor portátil utilizado no fluxo editorial do SEV Games.
 - Código original preservado, com criação da pasta do motor quando ausente.

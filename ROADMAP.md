@@ -14,12 +14,15 @@
 - [x] Validar a lista de segmentos e emitir avisos de continuidade temporal.
 - [x] Oferecer verificação integral por decodificação, sem modificar os arquivos.
 - [ ] Validar sincronismo por faixa e casos de timestamps atípicos em gravações reais.
-- [ ] Preparar e homologar pacote portátil atualizado.
+- [x] Verificar arquivos após transferência pelo manifesto, independentemente do FFmpeg.
+- [x] Empacotador reproduzível de código e opção de Python embarcado a partir de ZIP local verificado.
+- [x] Roteiro de homologação no Windows.
+- [ ] Gerar e homologar pacote com Python oficial x64 em Windows real.
 
 ## 1.2 — Interface gráfica
 - Arrastar e soltar, seleção de arquivos e fila de gravações.
 - Progresso, estimativa de tempo, status e configuração de perfis.
-- Identidade visual SEV Games e pacote portátil reproduzível.
+- Identidade visual SEV Games e evolução da distribuição portátil para a interface gráfica.
 
 ## 1.3 — Ferramentas para editores
 - Dividir por duração ou intervalos e extrair trechos por timestamps.

@@ -24,3 +24,7 @@ de cada parte. Avisos temporais são registrados no manifesto e exibidos na jane
 Para verificar também a decodificação integral das partes (mais lento):
    .\Dividir.cmd "C:\Videos\live.mkv" --verificar-integridade
 A verificação não altera os vídeos, mas não garante sincronismo exato de cada faixa.
+
+Após copiar as partes, arraste a pasta SEV_Partes_... para Verificar.cmd
+para conferir nomes, ordem, tamanho e SHA-256 contra o manifesto.
+O verificador não altera os arquivos nem exige FFmpeg.

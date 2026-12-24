@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from dividir import alertas_temporais, dividir, ler_intervalos, limite_mb, main, verificar_decodificacao
+from verificar import verificar
 
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),
@@ -88,6 +89,7 @@ class TestDividir(unittest.TestCase):
                 for indice, hashes in self.hashes_pacotes(parte).items():
                     reunidos.setdefault(indice, []).extend(hashes)
             self.assertEqual(reunidos, self.hashes_pacotes(original))
+            self.assertEqual(verificar(saida), (len(partes), []))
 
     def test_verificacao_integral_falha_em_arquivo_invalido(self):
         with tempfile.TemporaryDirectory() as directory:

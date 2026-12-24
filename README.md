@@ -30,6 +30,31 @@ O limite usa MB decimais (1 MB = 1.000.000 bytes); aceita valores fracionários 
 
 O programa utiliza o FFmpeg embarcado ou instalado no PATH; se nenhum estiver disponível no Windows, baixa o mesmo pacote da 1.0 para `motor/`, verificando o SHA-256. Internet é necessária apenas nessa etapa. Envie as partes `SEV-0001.mp4`, `SEV-0002.mp4` etc. em ordem. Use Ctrl+C para cancelar.
 
+## Criar um pacote de distribuição
+
+A partir do código-fonte, gere um ZIP que requer Python instalado:
+
+```powershell
+py -3 empacotar.py dist-sev-1.1.zip
+```
+
+Para embarcar o Python, obtenha o ZIP oficial **embeddable Python 3.13 Windows
+x64**, verifique sua procedência e forneça o SHA-256 esperado de uma fonte
+confiável (não somente o hash de um download não verificado):
+
+```powershell
+py -3 empacotar.py sev-portatil-1.1.zip --python-zip python-3.13.5-embed-amd64.zip --python-sha256 HASH_ESPERADO
+```
+
+Substitua `HASH_ESPERADO` pelos 64 caracteres do hash confiável. O empacotador
+valida o hash, a estrutura e a arquitetura do executável, inclui a licença do
+Python, não executa binários e não sobrescreve arquivos de saída. As mesmas
+entradas produzem o mesmo ZIP. Não baixa dependências nem inclui FFmpeg: use
+o FFmpeg no PATH ou a preparação inicial do divisor no Windows. O pacote com
+Python evita instalá-lo separadamente, mas não é um pacote totalmente offline.
+
+Siga [HOMOLOGACAO.md](HOMOLOGACAO.md) antes de distribuir uma versão final.
+
 ## Manifesto e verificação
 
 Cada pasta de saída inclui `manifesto.json` (UTF-8, esquema 1). Contém o nome (sem caminho absoluto), tamanho e duração do contêiner original, limite em bytes, codecs de vídeo e áudio e uma lista de partes em ordem numérica. Cada parte registra:
@@ -41,6 +66,18 @@ Cada pasta de saída inclui `manifesto.json` (UTF-8, esquema 1). Contém o nome 
 A lista é conferida com os arquivos efetivamente produzidos. Nomes, ordens ou timestamps inválidos impedem a publicação. Diferenças temporais superiores a 0,1 s entre segmentos ou 0,5 s entre a cobertura e a duração do contêiner original **geram avisos**, registrados no manifesto; não impedem a saída, pois quadros-chave, atrasos de codec, outros fluxos e timestamps da fonte podem causar diferenças legítimas.
 
 A leitura e o hash SHA-256 são feitos localmente. O hash permite conferir se um arquivo foi alterado após a divisão; não demonstra que a mídia foi decodificada corretamente. No PowerShell, é possível comparar `Get-FileHash -Algorithm SHA256 .\SEV-0001.mp4` com o hash correspondente no manifesto.
+
+Após copiar ou enviar os arquivos, é possível verificar o conjunto sem FFmpeg:
+
+```powershell
+.\Verificar.cmd "D:\Edicao\SEV_Partes_EXEMPLO"
+```
+
+Também funciona com `py -3 verificar.py "D:\Edicao\SEV_Partes_EXEMPLO"` ou
+arrastando a pasta para `Verificar.cmd`. O verificador é somente leitura:
+confere ordem, nomes, tamanhos, limite e SHA-256, sinalizando arquivos ausentes,
+extras ou alterados; retorna código 1 em caso de divergência. Ele verifica
+consistência com o manifesto, não autenticidade de um manifesto adulterado.
 
 A opção `--verificar-integridade` decodifica todos os fluxos selecionados de cada parte para uma saída nula. Isso não recodifica os arquivos exportados, mas aumenta o tempo de processamento. Qualquer falha de decodificação detectada interrompe a publicação do conjunto; o original permanece intacto. O manifesto informa se esse modo foi utilizado.
 
@@ -60,6 +97,6 @@ Para rodar os testes automatizados, instale FFmpeg (com libx264 e AAC) e FFprobe
 python -m unittest discover -s tests -v
 ```
 
-Os testes geram arquivos sintéticos temporários e conferem limite, ordem, duração aproximada, streams (inclusive seis faixas como no OBS), preservação do original, destino, argumentos, falhas, cancelamento, manifesto, hashes dos pacotes do exemplo multifaixa, avisos de continuidade e decodificação integral. Não exigem gravações do canal.
+Os testes geram arquivos sintéticos temporários e conferem limite, ordem, duração aproximada, streams (inclusive seis faixas como no OBS), preservação do original, destino, argumentos, falhas, cancelamento, manifesto, hashes dos pacotes do exemplo multifaixa, avisos de continuidade e decodificação integral. Também há testes do empacotador e verificador independente. Não exigem gravações do canal.
 
 Veja [ROADMAP.md](ROADMAP.md) e [CHANGELOG.md](CHANGELOG.md).
