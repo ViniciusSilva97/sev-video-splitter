@@ -1,16 +1,30 @@
-SEV GAMES | Divisor de lives para Windows 10/11 x64
+SEV GAMES | Divisor de lives para Windows 10/11 x64 | 1.1 em desenvolvimento
 
-1. Extraia o ZIP inteiro para uma pasta em que você possa gravar arquivos.
-2. Abra Dividir.cmd e selecione a gravação, ou arraste o vídeo para Dividir.cmd.
-3. Aguarde a mensagem de conclusão. A janela mostra o andamento e eventuais erros.
-4. As partes MP4 aparecem na pasta SEV_Partes_... ao lado do original. Envie em ordem numérica.
+1. Abra Dividir.cmd e selecione a gravação, ou arraste o vídeo para Dividir.cmd.
+2. Aguarde a mensagem de conclusão. A janela mostra o andamento e eventuais erros.
+3. As partes MP4 aparecem na pasta SEV_Partes_... ao lado do original, por padrão.
+4. Para configurar o limite e destino pelo PowerShell:
+   .\Dividir.cmd "C:\Videos\live.mkv" --limite-mb 100 --destino "D:\Edicao"
+   A pasta de destino deve existir; o limite padrão é 450 MB (450.000.000 bytes).
 
-O programa inclui Python 3.13.5 (licença em motor/LICENSE.txt). Na primeira divisão,
-baixa o FFmpeg pelo pacote imageio-ffmpeg 0.8.2 do PyPI e verifica o SHA-256.
-O vídeo permanece no computador. Reserve espaço para uma cópia inteira mais 10%.
-Não feche a janela durante o processo. Uma interrupção pode deixar uma pasta SEV_temp_.
-O programa preserva o original e copia o primeiro vídeo e a primeira faixa de áudio.
-Se o OBS gravou o microfone separado, confira se a primeira faixa inclui sua voz.
-Legendas e faixas extras não são copiadas. Prefira H.264 e AAC compatíveis com MP4.
-O limite é de 450.000.000 bytes. Os cortes ocorrem em quadros-chave.
-Se alguma parte exceder o limite, o programa tenta intervalos menores automaticamente.
+O programa usa FFmpeg embarcado ou instalado no PATH. Se necessário, no Windows,
+baixa o FFmpeg e verifica o SHA-256. O vídeo permanece no computador.
+Reserve espaço para uma cópia inteira mais 10%. Use Ctrl+C para cancelar.
+Uma interrupção forçada pode deixar uma pasta SEV_temp_.
+
+O original é preservado. O primeiro vídeo e todas as faixas de áudio compatíveis
+com MP4 são copiadas sem recodificação, sem misturar microfone, jogo e Discord.
+Prefira H.264 e AAC. Legendas e outros vídeos não são copiados.
+Confira as faixas no editor; os nomes podem variar conforme o formato.
+Os cortes ocorrem em quadros-chave. Se alguma parte exceder o limite, o programa
+tenta intervalos menores automaticamente.
+
+A pasta de saída inclui manifesto.json com ordem, tamanho, timestamps e SHA-256
+de cada parte. Avisos temporais são registrados no manifesto e exibidos na janela.
+Para verificar também a decodificação integral das partes (mais lento):
+   .\Dividir.cmd "C:\Videos\live.mkv" --verificar-integridade
+A verificação não altera os vídeos, mas não garante sincronismo exato de cada faixa.
+
+Após copiar as partes, arraste a pasta SEV_Partes_... para Verificar.cmd
+para conferir nomes, ordem, tamanho e SHA-256 contra o manifesto.
+O verificador não altera os arquivos nem exige FFmpeg.

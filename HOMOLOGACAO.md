@@ -1,0 +1,61 @@
+# Homologação da versão 1.1 — Windows 10/11 x64
+
+Use uma gravação de teste, não a única cópia de uma live importante. O divisor
+e o verificador não alteram o original. Não grave dados pessoais no repositório.
+
+## 1. Preparar e testar o pacote
+
+- [ ] Extraia o ZIP em uma pasta gravável cujo nome contenha espaços e acentos.
+- [ ] Confira se o Python embarcado inicia (`motor\python.exe --version`) ou instale Python 3.13 x64 se usar o ZIP de código.
+- [ ] Confira o FFmpeg (`ffmpeg -version`) quando instalado no PATH. Caso contrário, teste a preparação inicial automática em uma máquina Windows conectada à internet.
+- [ ] Abra `Dividir.cmd`, cancele a seleção e confirme que nenhuma pasta foi criada.
+- [ ] Arraste uma gravação curta para `Dividir.cmd` e verifique a abertura da pasta de saída.
+
+## 2. OBS real — conteúdo e tamanho
+
+- [ ] Grave 30–60 segundos em MKV H.264/AAC, com faixas separadas para jogo,
+  microfone e, se disponível, chamada de voz. Faça sinais identificáveis de
+  áudio e vídeo no início, meio e fim, evitando música ou dados privados.
+- [ ] Compare o SHA-256 do original antes e depois (`Get-FileHash -Algorithm SHA256 "C:\Videos\teste.mkv"`).
+- [ ] Crie uma pasta destino e ajuste o limite para um tamanho que produza várias
+  partes, por exemplo 10 MB:
+
+```powershell
+.\Dividir.cmd "C:\Videos\teste.mkv" --limite-mb 10 --destino "D:\Edicao" --verificar-integridade
+```
+
+- [ ] Confira que todas as partes estão dentro do limite; se nenhum quadro-chave
+  permitir o corte, use um limite maior ou uma gravação com GOP menor.
+- [ ] Confira a ordem do manifesto e a presença de todas as faixas em cada arquivo.
+- [ ] Abra os arquivos no editor, compare início/fim das partes adjacentes e
+  confira sincronização, nomes das faixas (quando preservados), voz e jogo em
+  cada trilha. Compare também os sinais identificáveis com o original.
+- [ ] Repita com vídeo sem áudio e, se disponível, gravação OBS com taxa de
+  quadros variável ou com timestamp inicial atípico. Registre alertas temporais
+  em vez de presumir que garantem sincronismo.
+
+## 3. Conferência após transferência
+
+Arraste a pasta SEV_Partes_... para `Verificar.cmd` ou execute:
+
+```powershell
+.\Verificar.cmd "D:\Edicao\SEV_Partes_EXEMPLO"
+```
+
+- [ ] Confirme código de saída zero para um conjunto íntegro.
+- [ ] Copie o conjunto para outra pasta de teste; renomeie uma parte nessa cópia
+  e confirme que o verificador indica arquivos ausentes/não listados.
+- [ ] Restaure a cópia e altere um byte de uma parte **somente na cópia de
+  teste**; confirme detecção de hash divergente.
+
+## 4. Falhas e resultados
+
+- [ ] Teste limite impossível e destino inexistente; nenhuma pasta final deve ser publicada.
+- [ ] Cancele pelo Ctrl+C durante processamento; confira o original e a ausência
+  de saída final. Interrupção forçada pode deixar temporários.
+- [ ] Com FFmpeg/FFprobe no PATH e o código-fonte disponível, execute
+  `py -3 -m unittest discover -s tests -v` e confira falhas e testes ignorados.
+
+Registre versão do Windows, Python, FFmpeg, editor, codecs, quantidade de faixas,
+limite aplicado, situações testadas e resultado. Não marque a homologação como
+concluída antes de executar os testes em Windows real.

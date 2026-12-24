@@ -4,17 +4,25 @@
 - Divisão local sem recompressão, limite fixo de 450 MB e saída MP4.
 - Código versionado, documentação e teste de integração.
 
-## 1.1 — Confiabilidade e OBS
-- Preservar as faixas de áudio compatíveis (microfone, jogo e Discord).
-- Permitir escolher limite de tamanho e pasta de destino.
-- Verificar streams, espaço disponível e integridade das partes.
-- Melhorar tratamento de erros e cancelamento sem perder arquivos.
-- Produzir manifesto com ordem, tamanho e timestamps de cada parte.
+## 1.1 — Confiabilidade e OBS (em desenvolvimento)
+- [x] Preservar todas as faixas de áudio compatíveis (microfone, jogo e Discord).
+- [x] Permitir escolher limite de tamanho e pasta de destino pela linha de comando.
+- [x] Verificar cabeçalhos, codecs, número de faixas, tamanho e espaço disponível.
+- [x] Melhorar tratamento de erros e cancelamento sem publicar partes incompletas.
+- [ ] Homologar no Windows com gravações reais do OBS, inclusive metadados e sincronização.
+- [x] Produzir manifesto JSON com ordem, tamanho, timestamps e SHA-256 de cada parte.
+- [x] Validar a lista de segmentos e emitir avisos de continuidade temporal.
+- [x] Oferecer verificação integral por decodificação, sem modificar os arquivos.
+- [ ] Validar sincronismo por faixa e casos de timestamps atípicos em gravações reais.
+- [x] Verificar arquivos após transferência pelo manifesto, independentemente do FFmpeg.
+- [x] Empacotador reproduzível de código e opção de Python embarcado a partir de ZIP local verificado.
+- [x] Roteiro de homologação no Windows.
+- [ ] Gerar e homologar pacote com Python oficial x64 em Windows real.
 
 ## 1.2 — Interface gráfica
 - Arrastar e soltar, seleção de arquivos e fila de gravações.
 - Progresso, estimativa de tempo, status e configuração de perfis.
-- Identidade visual SEV Games e pacote portátil reproduzível.
+- Identidade visual SEV Games e evolução da distribuição portátil para a interface gráfica.
 
 ## 1.3 — Ferramentas para editores
 - Dividir por duração ou intervalos e extrair trechos por timestamps.
