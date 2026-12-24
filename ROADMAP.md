@@ -10,8 +10,11 @@
 - [x] Verificar cabeçalhos, codecs, número de faixas, tamanho e espaço disponível.
 - [x] Melhorar tratamento de erros e cancelamento sem publicar partes incompletas.
 - [ ] Homologar no Windows com gravações reais do OBS, inclusive metadados e sincronização.
-- [ ] Verificação de integridade mais profunda e continuidade temporal.
-- [ ] Produzir manifesto com ordem, tamanho e timestamps de cada parte.
+- [x] Produzir manifesto JSON com ordem, tamanho, timestamps e SHA-256 de cada parte.
+- [x] Validar a lista de segmentos e emitir avisos de continuidade temporal.
+- [x] Oferecer verificação integral por decodificação, sem modificar os arquivos.
+- [ ] Validar sincronismo por faixa e casos de timestamps atípicos em gravações reais.
+- [ ] Preparar e homologar pacote portátil atualizado.
 
 ## 1.2 — Interface gráfica
 - Arrastar e soltar, seleção de arquivos e fila de gravações.

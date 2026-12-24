@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from dividir import dividir, limite_mb, main
+from dividir import alertas_temporais, dividir, ler_intervalos, limite_mb, main, verificar_decodificacao
 
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),
@@ -26,6 +26,17 @@ class TestDividir(unittest.TestCase):
                     "-c:a", "aac", str(original)]
         subprocess.run(comando, check=True)
 
+    @staticmethod
+    def hashes_pacotes(caminho):
+        info = json.loads(subprocess.check_output([
+            "ffprobe", "-v", "error", "-show_packets", "-show_data_hash", "sha256",
+            "-show_entries", "packet=stream_index,data_hash", "-of", "json", str(caminho)
+        ]))
+        fluxos = {}
+        for pacote in info["packets"]:
+            fluxos.setdefault(pacote["stream_index"], []).append(pacote["data_hash"])
+        return fluxos
+
     def test_obs_seis_faixas_e_destino(self):
         with tempfile.TemporaryDirectory() as directory:
             raiz = Path(directory)
@@ -34,7 +45,7 @@ class TestDividir(unittest.TestCase):
             checksum = hashlib.sha256(original.read_bytes()).hexdigest()
             destino = raiz / "outra pasta"
             destino.mkdir()
-            saida = dividir(original, shutil.which("ffmpeg"), 170_000, destino)
+            saida = dividir(original, shutil.which("ffmpeg"), 170_000, destino, verificar_integridade=True)
             self.assertEqual(saida.parent, destino)
             partes = sorted(saida.glob("*.mp4"))
             self.assertGreater(len(partes), 1)
@@ -48,12 +59,79 @@ class TestDividir(unittest.TestCase):
                 self.assertEqual([s["tags"]["language"] for s in streams[1:]], ["por", "eng"] * 3)
             self.assertEqual(checksum, hashlib.sha256(original.read_bytes()).hexdigest())
             self.assertFalse(list(destino.glob("SEV_temp_*")))
+            self.assertFalse((saida / "segmentos.csv").exists())
+            manifesto = json.loads((saida / "manifesto.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifesto["versao_esquema"], 1)
+            self.assertEqual(manifesto["origem"]["arquivo"], original.name)
+            self.assertEqual(manifesto["limite_bytes"], 170_000)
+            self.assertEqual(manifesto["audio_codecs"], ["aac"] * 6)
+            self.assertTrue(manifesto["verificacao"]["decodificacao_integral"])
+            self.assertEqual(manifesto["verificacao"]["alertas_temporais"], [])
+            self.assertEqual(len(manifesto["partes"]), len(partes))
+            for ordem, (registro, parte) in enumerate(zip(manifesto["partes"], partes), 1):
+                self.assertEqual(registro["ordem"], ordem)
+                self.assertEqual(registro["arquivo"], parte.name)
+                self.assertEqual(registro["tamanho_bytes"], parte.stat().st_size)
+                self.assertEqual(registro["sha256"], hashlib.sha256(parte.read_bytes()).hexdigest())
+                self.assertGreater(registro["fim_segmento_s"], registro["inicio_segmento_s"])
+                self.assertAlmostEqual(registro["fim_segmento_s"] - registro["inicio_segmento_s"],
+                                       registro["duracao_segmento_s"], places=5)
+                if ordem > 1:
+                    self.assertAlmostEqual(manifesto["partes"][ordem-2]["fim_segmento_s"],
+                                           registro["inicio_segmento_s"], delta=.1)
+            self.assertAlmostEqual(manifesto["partes"][-1]["fim_segmento_s"] -
+                                   manifesto["partes"][0]["inicio_segmento_s"], 5, delta=.5)
+            # Garante que todos os pacotes do exemplo OBS foram copiados na ordem
+            # original em cada fluxo, sem substituição, mistura ou duplicação.
+            reunidos = {}
+            for parte in partes:
+                for indice, hashes in self.hashes_pacotes(parte).items():
+                    reunidos.setdefault(indice, []).extend(hashes)
+            self.assertEqual(reunidos, self.hashes_pacotes(original))
+
+    def test_verificacao_integral_falha_em_arquivo_invalido(self):
+        with tempfile.TemporaryDirectory() as directory:
+            parte = Path(directory) / "parte.mp4"
+            parte.write_bytes(b"arquivo corrompido")
+            with self.assertRaisesRegex(ValueError, "Falha na verificação integral"):
+                verificar_decodificacao(parte, shutil.which("ffmpeg"))
+
+    def test_falha_verificacao_nao_publica_manifesto(self):
+        with tempfile.TemporaryDirectory() as directory:
+            raiz = Path(directory)
+            original = raiz / "live.mp4"
+            self.gerar_obs(original, 1)
+            with patch("dividir.verificar_decodificacao", side_effect=ValueError("Falha simulada")):
+                with self.assertRaisesRegex(ValueError, "Falha simulada"):
+                    dividir(original, shutil.which("ffmpeg"), verificar_integridade=True)
+            self.assertEqual(list(raiz.iterdir()), [original])
+
+    def test_lista_invalida_nao_publica_manifesto(self):
+        with tempfile.TemporaryDirectory() as directory:
+            raiz = Path(directory)
+            original = raiz / "live.mp4"
+            self.gerar_obs(original, 1)
+            executar = subprocess.run
+
+            def alterar_lista(cmd, **kwargs):
+                resultado = executar(cmd, **kwargs)
+                if "segment" in cmd and resultado.returncode == 0:
+                    (Path(kwargs["cwd"]) / "segmentos.csv").write_text("SEV-9999.mp4,0,5")
+                return resultado
+
+            with patch("dividir.sp.run", side_effect=alterar_lista):
+                with self.assertRaisesRegex(ValueError, "Lista de segmentos inválida"):
+                    dividir(original, shutil.which("ffmpeg"))
+            self.assertEqual(list(raiz.iterdir()), [original])
 
     def test_sem_audio(self):
         with tempfile.TemporaryDirectory() as directory:
             original = Path(directory) / "mudo.mp4"
             self.gerar_obs(original, 0)
             saida = dividir(original, shutil.which("ffmpeg"), 100_000)
+            manifesto = json.loads((saida / "manifesto.json").read_text(encoding="utf-8"))
+            self.assertFalse(manifesto["verificacao"]["decodificacao_integral"])
+            self.assertEqual(manifesto["audio_codecs"], [])
             for parte in saida.glob("*.mp4"):
                 info = json.loads(subprocess.check_output([
                     "ffprobe", "-v", "error", "-show_streams", "-of", "json", str(parte)
@@ -147,6 +225,32 @@ class TestDividir(unittest.TestCase):
             self.assertEqual(checksum, hashlib.sha256(original.read_bytes()).hexdigest())
 
 
+class TestManifesto(unittest.TestCase):
+    def test_lista_valida_e_invalida(self):
+        partes = [Path("SEV-0001.mp4"), Path("SEV-0002.mp4")]
+        with tempfile.TemporaryDirectory() as directory:
+            lista = Path(directory) / "segmentos.csv"
+            lista.write_text("SEV-0001.mp4,0,1\nSEV-0002.mp4,1,2\n", encoding="utf-8")
+            self.assertEqual(ler_intervalos(lista, partes), [(0.0, 1.0), (1.0, 2.0)])
+            for conteudo in (
+                "SEV-0001.mp4,0,1",
+                "SEV-0002.mp4,0,1\nSEV-0001.mp4,1,2",
+                "SEV-0001.mp4,0,nan\nSEV-0002.mp4,1,2",
+                "SEV-0001.mp4,0,1\nSEV-0002.mp4,0,2",
+                "SEV-0001.mp4,0,1\nSEV-0002.mp4,2,1",
+            ):
+                with self.subTest(conteudo=conteudo):
+                    lista.write_text(conteudo, encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        ler_intervalos(lista, partes)
+
+    def test_alertas_de_temporizacao(self):
+        self.assertEqual(alertas_temporais([(0, 1), (1, 2)], 2), [])
+        self.assertEqual(len(alertas_temporais([(0, 1), (1.2, 2)], 2)), 1)
+        self.assertEqual(len(alertas_temporais([(0, 1), (.8, 2)], 2)), 1)
+        self.assertEqual(len(alertas_temporais([(0, 1), (1, 2)], 3)), 1)
+
+
 class TestArgumentos(unittest.TestCase):
     def test_limites(self):
         self.assertEqual(limite_mb("450"), 450_000_000)
@@ -158,8 +262,8 @@ class TestArgumentos(unittest.TestCase):
     def test_cli_encaminha_argumentos(self):
         with patch("dividir.motor", return_value="ffmpeg"), \
              patch("dividir.dividir", return_value=Path("saida")) as executar:
-            self.assertEqual(main(["live.mp4", "--limite-mb", "100", "--destino", "videos"]), 0)
-            executar.assert_called_once_with(Path("live.mp4"), "ffmpeg", 100_000_000, Path("videos"))
+            self.assertEqual(main(["live.mp4", "--limite-mb", "100", "--destino", "videos", "--verificar-integridade"]), 0)
+            executar.assert_called_once_with(Path("live.mp4"), "ffmpeg", 100_000_000, Path("videos"), True)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 import argparse
+import csv
 import hashlib
+import json
 import math
 import os
 import re
@@ -83,7 +85,56 @@ def inspecionar(src, ff):
     return dur, videos[0], audios
 
 
-def dividir(src, ff, limite=LIMITE_PADRAO, destino=None):
+def ler_intervalos(lista, partes):
+    """Lê os timestamps reais reportados pelo muxer segment, não intervalos estimados."""
+    try:
+        with lista.open(encoding='utf-8', newline='') as arquivo:
+            linhas = list(csv.reader(arquivo, strict=True))
+        if len(linhas) != len(partes):
+            raise ValueError('quantidade de segmentos divergente')
+        intervalos = []
+        for ordem, (linha, parte) in enumerate(zip(linhas, partes), 1):
+            if len(linha) != 3 or linha[0] != parte.name or parte.name != f'SEV-{ordem:04d}.mp4':
+                raise ValueError('nomes ou ordem dos segmentos divergentes')
+            inicio, fim = map(float, linha[1:])
+            if not all(map(math.isfinite, (inicio, fim))) or fim <= inicio:
+                raise ValueError('timestamps inválidos')
+            if intervalos and inicio <= intervalos[-1][0]:
+                raise ValueError('timestamps fora de ordem')
+            intervalos.append((inicio, fim))
+        return intervalos
+    except (OSError, UnicodeError, csv.Error, ValueError) as e:
+        raise ValueError(f'Lista de segmentos inválida: {e}. Nenhuma saída será publicada.') from e
+
+
+def alertas_temporais(intervalos, duracao_original):
+    """Identifica diferenças relevantes sem confundir timestamps com prova de sincronismo."""
+    alertas = []
+    for ordem, (anterior, atual) in enumerate(zip(intervalos, intervalos[1:]), 2):
+        diferenca = atual[0] - anterior[1]
+        if abs(diferenca) > .100:
+            alertas.append(f'Entre as partes {ordem-1} e {ordem}: diferença temporal de {diferenca:+.3f} s.')
+    cobertura = intervalos[-1][1] - intervalos[0][0]
+    if abs(cobertura - duracao_original) > .5:
+        alertas.append(f'Cobertura temporal ({cobertura:.3f} s) difere da duração do contêiner original ({duracao_original:.3f} s).')
+    return alertas
+
+
+def sha256_arquivo(caminho):
+    with caminho.open('rb') as arquivo:
+        return hashlib.file_digest(arquivo, 'sha256').hexdigest()
+
+
+def verificar_decodificacao(parte, ff):
+    # Decodifica somente para validar, sem gravar mídia ou alterar os codecs da saída.
+    cmd = [ff, '-hide_banner', '-nostdin', '-v', 'error', '-xerror',
+           '-err_detect', 'explode', '-i', str(parte), '-map', '0:V:0', '-map', '0:a?',
+           '-f', 'null', '-']
+    if sp.run(cmd, stdout=sp.DEVNULL).returncode:
+        raise ValueError(f'Falha na verificação integral de {parte.name}. Nenhuma saída será publicada.')
+
+
+def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=False):
     """Divide localmente, mantendo o primeiro vídeo e todas as faixas de áudio."""
     if isinstance(limite, bool) or not isinstance(limite, int) or limite <= 0:
         raise ValueError('O limite deve ser um número inteiro positivo de bytes.')
@@ -101,6 +152,7 @@ def dividir(src, ff, limite=LIMITE_PADRAO, destino=None):
     print(f'Faixas de áudio detectadas: {len(audios)} | Limite: {limite / 1e6:g} MB', flush=True)
     tempo = max(.1, dur * limite * .94 / size)
     work = Path(tempfile.mkdtemp(dir=base, prefix='SEV_temp_'))
+    lista = work / 'segmentos.csv'
     try:
         for tentativa in range(10):
             print(f'Dividindo sem recomprimir | intervalo alvo {tempo:.2f} s', flush=True)
@@ -108,6 +160,7 @@ def dividir(src, ff, limite=LIMITE_PADRAO, destino=None):
                    '-i', str(src), '-map', '0:V:0', '-map', '0:a?', '-c', 'copy',
                    '-f', 'segment', '-segment_time', str(tempo), '-segment_start_number', '1',
                    '-reset_timestamps', '1', '-segment_format_options', 'movflags=+faststart',
+                   '-segment_list', lista.name, '-segment_list_type', 'csv', '-segment_list_size', '0',
                    'SEV-%04d.mp4']
             if sp.run(cmd, cwd=work).returncode:
                 raise ValueError('Falha no FFmpeg. Confira o espaço livre e os codecs de todas as faixas; não há conversão automática.')
@@ -119,6 +172,7 @@ def dividir(src, ff, limite=LIMITE_PADRAO, destino=None):
                 break
             for p in partes:
                 p.unlink()
+            lista.unlink(missing_ok=True)
             if tempo <= .1:
                 raise ValueError('Não há corte válido abaixo do limite sem recomprimir.')
             # Redução mínima garante progresso mesmo se o excesso for pequeno.
@@ -126,11 +180,41 @@ def dividir(src, ff, limite=LIMITE_PADRAO, destino=None):
             print('Ajustando os cortes para respeitar o limite.')
         else:
             raise ValueError('Não foi possível respeitar o limite sem recomprimir.')
-        for p in partes:
-            _, video_parte, audios_parte = inspecionar(p, ff)
+        intervalos = ler_intervalos(lista, partes)
+        alertas = alertas_temporais(intervalos, dur)
+        registros = []
+        for ordem, (p, (inicio, fim)) in enumerate(zip(partes, intervalos), 1):
+            duracao_parte, video_parte, audios_parte = inspecionar(p, ff)
             if video_parte != video or audios_parte != audios:
                 raise ValueError(f'Fluxos de vídeo ou áudio divergentes em {p.name}. Nenhuma saída será publicada.')
-            print(p.name, round(p.stat().st_size / 1e6, 2), 'MB')
+            if verificar_integridade:
+                print(f'Validando decodificação: {p.name}', flush=True)
+                verificar_decodificacao(p, ff)
+            tamanho = p.stat().st_size
+            registros.append({
+                'ordem': ordem, 'arquivo': p.name, 'tamanho_bytes': tamanho,
+                'inicio_segmento_s': inicio, 'fim_segmento_s': fim,
+                'duracao_segmento_s': round(fim - inicio, 6),
+                'duracao_container_s': duracao_parte,
+                'sha256': sha256_arquivo(p),
+            })
+            print(p.name, round(tamanho / 1e6, 2), 'MB')
+        for alerta in alertas:
+            print('Aviso:', alerta, flush=True)
+        manifesto = {
+            'versao_esquema': 1,
+            'programa': 'SEV Video Splitter 1.1',
+            'origem': {'arquivo': src.name, 'tamanho_bytes': size, 'duracao_container_s': dur},
+            'limite_bytes': limite,
+            'video_codec': video, 'audio_codecs': audios,
+            'verificacao': {'cabecalhos': True, 'decodificacao_integral': verificar_integridade,
+                            'alertas_temporais': alertas},
+            'referencia_temporal': 'timestamps do muxer segment do FFmpeg, não timecodes absolutos do OBS',
+            'partes': registros,
+        }
+        (work / 'manifesto.json').write_text(
+            json.dumps(manifesto, ensure_ascii=False, indent=2, allow_nan=False) + '\n', encoding='utf-8')
+        lista.unlink()
         atual = src.stat()
         if (atual.st_size, atual.st_mtime_ns) != (size, estado.st_mtime_ns):
             raise ValueError('A gravação mudou durante a divisão. Finalize a gravação antes de tentar novamente.')
@@ -152,12 +236,14 @@ def main(argv=None):
     parser.add_argument('--limite-mb', type=limite_mb, default=LIMITE_PADRAO,
                         help='Tamanho máximo por parte em MB decimais (padrão: 450)')
     parser.add_argument('--destino', type=Path, help='Pasta existente onde as partes serão criadas')
+    parser.add_argument('--verificar-integridade', action='store_true',
+                        help='Também decodifica integralmente todas as partes para detectar erros (mais lento)')
     args = parser.parse_args(argv)
     try:
         nome = args.arquivo or escolher()
         if not nome:
             return 0
-        pasta = dividir(Path(nome), motor(), args.limite_mb, args.destino)
+        pasta = dividir(Path(nome), motor(), args.limite_mb, args.destino, args.verificar_integridade)
         print('Concluído!', pasta)
         if os.name == 'nt':
             try:

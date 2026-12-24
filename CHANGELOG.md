@@ -8,6 +8,11 @@
 - Aceita FFmpeg instalado no PATH e encaminha argumentos pelo lançador Windows.
 - Testes sintéticos de seis faixas de áudio, vídeo mudo, limite impossível, destino e cancelamento.
 
+- Gera manifesto JSON com ordem, tamanho, timestamps reais do muxer, codecs e SHA-256 de cada parte.
+- Confere a lista de segmentos da tentativa final e registra avisos de continuidade e cobertura temporal.
+- Adiciona a opção `--verificar-integridade` para decodificar todas as partes sem alterar os arquivos.
+- Amplia testes para manifesto, hashes de pacotes multifaixa, decodificação e falhas de validação.
+
 ## 1.0 — 2026-12-23
 - Recuperação do divisor portátil utilizado no fluxo editorial do SEV Games.
 - Código original preservado, com criação da pasta do motor quando ausente.

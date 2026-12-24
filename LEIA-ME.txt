@@ -18,3 +18,9 @@ Prefira H.264 e AAC. Legendas e outros vídeos não são copiados.
 Confira as faixas no editor; os nomes podem variar conforme o formato.
 Os cortes ocorrem em quadros-chave. Se alguma parte exceder o limite, o programa
 tenta intervalos menores automaticamente.
+
+A pasta de saída inclui manifesto.json com ordem, tamanho, timestamps e SHA-256
+de cada parte. Avisos temporais são registrados no manifesto e exibidos na janela.
+Para verificar também a decodificação integral das partes (mais lento):
+   .\Dividir.cmd "C:\Videos\live.mkv" --verificar-integridade
+A verificação não altera os vídeos, mas não garante sincronismo exato de cada faixa.
