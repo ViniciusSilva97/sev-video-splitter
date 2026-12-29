@@ -19,10 +19,15 @@
 - [x] Roteiro de homologação no Windows.
 - [ ] Gerar e homologar pacote com Python oficial x64 em Windows real.
 
-## 1.2 — Interface gráfica
-- Arrastar e soltar, seleção de arquivos e fila de gravações.
-- Progresso, estimativa de tempo, status e configuração de perfis.
-- Identidade visual SEV Games e evolução da distribuição portátil para a interface gráfica.
+## 1.2 — Interface gráfica (em desenvolvimento, depende da base 1.1)
+- [x] Interface desktop em Tkinter com identidade visual escura SEV Games.
+- [x] Seleção de múltiplas gravações, fila sequencial, configuração de limites e destino.
+- [x] Status por arquivo, progresso por quantidade processada, registro de atividade e acesso à saída.
+- [x] Parada segura após o arquivo atual, retomada manual das pendências e falhas.
+- [ ] Arrastar e soltar diretamente na janela, reordenação e persistência da fila.
+- [ ] Progresso temporal do arquivo atual, estimativa de tempo, cancelamento imediato seguro e perfis.
+- [ ] Verificador integrado à interface e distribuição portátil com Tcl/Tk.
+- [ ] Homologação visual e funcional no Windows.
 
 ## 1.3 — Ferramentas para editores
 - Dividir por duração ou intervalos e extrair trechos por timestamps.

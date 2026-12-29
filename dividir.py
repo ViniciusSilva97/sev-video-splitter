@@ -134,8 +134,14 @@ def verificar_decodificacao(parte, ff):
         raise ValueError(f'Falha na verificação integral de {parte.name}. Nenhuma saída será publicada.')
 
 
-def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=False):
+def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=False, *, notificar=None):
     """Divide localmente, mantendo o primeiro vídeo e todas as faixas de áudio."""
+    def emitir(mensagem):
+        if notificar is None:
+            print(mensagem, flush=True)
+        else:
+            notificar(mensagem)
+
     if isinstance(limite, bool) or not isinstance(limite, int) or limite <= 0:
         raise ValueError('O limite deve ser um número inteiro positivo de bytes.')
     src = Path(src).resolve()
@@ -149,13 +155,13 @@ def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=F
         raise ValueError('A pasta de destino deve existir.')
     if shutil.disk_usage(base).free < size * 1.10:
         raise ValueError('Libere espaço no disco de destino para uma cópia da live mais 10%.')
-    print(f'Faixas de áudio detectadas: {len(audios)} | Limite: {limite / 1e6:g} MB', flush=True)
+    emitir(f'Faixas de áudio detectadas: {len(audios)} | Limite: {limite / 1e6:g} MB')
     tempo = max(.1, dur * limite * .94 / size)
     work = Path(tempfile.mkdtemp(dir=base, prefix='SEV_temp_'))
     lista = work / 'segmentos.csv'
     try:
         for tentativa in range(10):
-            print(f'Dividindo sem recomprimir | intervalo alvo {tempo:.2f} s', flush=True)
+            emitir(f'Dividindo sem recomprimir | intervalo alvo {tempo:.2f} s')
             cmd = [ff, '-hide_banner', '-nostdin', '-loglevel', 'error', '-stats', '-xerror',
                    '-i', str(src), '-map', '0:V:0', '-map', '0:a?', '-c', 'copy',
                    '-f', 'segment', '-segment_time', str(tempo), '-segment_start_number', '1',
@@ -177,7 +183,7 @@ def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=F
                 raise ValueError('Não há corte válido abaixo do limite sem recomprimir.')
             # Redução mínima garante progresso mesmo se o excesso for pequeno.
             tempo = max(.1, tempo * min(.85, limite * .94 / maior))
-            print('Ajustando os cortes para respeitar o limite.')
+            emitir('Ajustando os cortes para respeitar o limite.')
         else:
             raise ValueError('Não foi possível respeitar o limite sem recomprimir.')
         intervalos = ler_intervalos(lista, partes)
@@ -188,7 +194,7 @@ def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=F
             if video_parte != video or audios_parte != audios:
                 raise ValueError(f'Fluxos de vídeo ou áudio divergentes em {p.name}. Nenhuma saída será publicada.')
             if verificar_integridade:
-                print(f'Validando decodificação: {p.name}', flush=True)
+                emitir(f'Validando decodificação: {p.name}')
                 verificar_decodificacao(p, ff)
             tamanho = p.stat().st_size
             registros.append({
@@ -198,9 +204,9 @@ def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=F
                 'duracao_container_s': duracao_parte,
                 'sha256': sha256_arquivo(p),
             })
-            print(p.name, round(tamanho / 1e6, 2), 'MB')
+            emitir(f'{p.name} | {tamanho / 1e6:.2f} MB')
         for alerta in alertas:
-            print('Aviso:', alerta, flush=True)
+            emitir(f'Aviso: {alerta}')
         manifesto = {
             'versao_esquema': 1,
             'programa': 'SEV Video Splitter 1.1',

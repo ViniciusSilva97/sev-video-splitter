@@ -1,5 +1,12 @@
 # Histórico
 
+## 1.2 — em desenvolvimento
+- Primeira interface desktop Tkinter com seleção múltipla, fila sequencial, configuração, log, status e abertura de saída.
+- Progresso por arquivos processados e parada segura após a gravação atual.
+- Orquestrador separado da interface, com testes de falhas, ordem, configuração e parada.
+- Motor 1.1 emite notificações de etapa para a interface sem alterar o modo de terminal.
+- Lançador Windows exige Python 3.13 completo com Tcl/Tk; versão gráfica ainda não homologada.
+
 ## 1.1 — em desenvolvimento
 - Copia todas as faixas de áudio compatíveis com MP4, sem misturá-las ou recodificá-las.
 - Limite configurável por `--limite-mb` e pasta existente por `--destino`, com 450 MB como padrão.

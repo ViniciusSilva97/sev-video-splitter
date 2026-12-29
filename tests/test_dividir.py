@@ -46,7 +46,10 @@ class TestDividir(unittest.TestCase):
             checksum = hashlib.sha256(original.read_bytes()).hexdigest()
             destino = raiz / "outra pasta"
             destino.mkdir()
-            saida = dividir(original, shutil.which("ffmpeg"), 170_000, destino, verificar_integridade=True)
+            mensagens = []
+            saida = dividir(original, shutil.which("ffmpeg"), 170_000, destino, verificar_integridade=True, notificar=mensagens.append)
+            self.assertTrue(any("Faixas de áudio detectadas: 6" in m for m in mensagens))
+            self.assertTrue(any("Validando decodificação" in m for m in mensagens))
             self.assertEqual(saida.parent, destino)
             partes = sorted(saida.glob("*.mp4"))
             self.assertGreater(len(partes), 1)

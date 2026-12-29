@@ -13,6 +13,30 @@ Divisor de lives do SEV Games para preparar gravações grandes para edição, s
 - Gera `manifesto.json` com ordem, tamanho, timestamps reais dos segmentos, codecs e SHA-256 de cada parte.
 - Valida a lista de segmentos e sinaliza diferenças de continuidade temporal; opcionalmente decodifica todas as partes para detectar erros.
 
+## Versão 1.2 em desenvolvimento — interface desktop
+
+A primeira interface é experimental e usa a mesma base de divisão 1.1. Instale o Python 3.13 x64 completo com Tcl/Tk e execute `SEV-Video-Splitter.cmd` ou:
+
+```powershell
+py -3.13 interface.py
+```
+
+Selecione vários vídeos, configure o limite/destino e inicie a fila. A divisão usa
+o mesmo motor local e mantém as faixas de áudio. Cada gravação tem uma saída
+independente. A barra informa o número de arquivos processados (incluindo falhas),
+não porcentagem de bytes; a atividade exibe as etapas. Uma falha individual não
+interrompe as outras gravações. Após a execução, abra a saída selecionada ou
+reinicie a fila para tentar novamente os itens pendentes e com falha.
+
+O botão **Parar após atual** evita começar o próximo arquivo, mas permite que
+o atual termine; ainda não cancela uma divisão em andamento. A janela não fecha
+normalmente enquanto a fila está ativa. Não feche o console à força.
+O Python embeddable não inclui Tcl/Tk; o ZIP portátil anterior continua
+compatível com os lançadores de terminal, mas a interface exige Python completo.
+Por enquanto não há arrastar e soltar dentro da janela, estimativa de tempo,
+perfis persistentes ou progresso por tempo do vídeo. A interface ainda requer
+homologação visual e funcional em Windows real.
+
 ## Como usar no Windows 10/11 x64
 
 **Pacote portátil original:** extraia o ZIP completo, substitua os arquivos de código pelos desta versão e abra `Dividir.cmd` para escolher a gravação. Também é possível arrastar o arquivo para o lançador (limite padrão).
@@ -86,7 +110,7 @@ A opção `--verificar-integridade` decodifica todos os fluxos selecionados de c
 - Cortes nos quadros-chave podem variar em duração; é possível falhar quando não existe corte válido abaixo do limite.
 - Para saída MP4, prefira H.264/AAC. Não há conversão automática nem descarte silencioso de faixas incompatíveis; a divisão falha nesses casos. Legendas, dados e outros vídeos não são copiados.
 - A verificação padrão examina cabeçalhos, codecs, lista temporal e hashes; somente o modo opcional decodifica integralmente as partes. Nem a decodificação nem os avisos temporais garantem sincronismo exato de todas as faixas ou preservação de todos os metadados (por exemplo, nomes de faixas). Os timestamps são relativos à linha temporal do muxer, não timecodes absolutos do OBS. Confira as faixas no editor.
-- Fechar a janela à força ou uma queda de energia pode deixar uma pasta `SEV_temp_...`; ela não contém o original. As configurações são feitas por linha de comando; não há interface gráfica de configurações ainda.
+- Fechar a janela à força ou uma queda de energia pode deixar uma pasta `SEV_temp_...`; ela não contém o original. Na 1.1, as configurações são feitas por linha de comando; a 1.2 traz uma interface experimental.
 - O repositório guarda apenas código e documentação, não os binários portáteis, gravações, memes ou arquivos de edição.
 
 ## Desenvolvimento
@@ -97,6 +121,6 @@ Para rodar os testes automatizados, instale FFmpeg (com libx264 e AAC) e FFprobe
 python -m unittest discover -s tests -v
 ```
 
-Os testes geram arquivos sintéticos temporários e conferem limite, ordem, duração aproximada, streams (inclusive seis faixas como no OBS), preservação do original, destino, argumentos, falhas, cancelamento, manifesto, hashes dos pacotes do exemplo multifaixa, avisos de continuidade e decodificação integral. Também há testes do empacotador e verificador independente. Não exigem gravações do canal.
+Os testes geram arquivos sintéticos temporários e conferem limite, ordem, duração aproximada, streams (inclusive seis faixas como no OBS), preservação do original, destino, argumentos, falhas, cancelamento, manifesto, hashes dos pacotes do exemplo multifaixa, avisos de continuidade e decodificação integral. Também há testes do empacotador, verificador independente, orquestrador da fila e integração das notificações do motor. Não exigem gravações do canal.
 
 Veja [ROADMAP.md](ROADMAP.md) e [CHANGELOG.md](CHANGELOG.md).

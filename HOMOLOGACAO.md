@@ -59,3 +59,23 @@ Arraste a pasta SEV_Partes_... para `Verificar.cmd` ou execute:
 Registre versão do Windows, Python, FFmpeg, editor, codecs, quantidade de faixas,
 limite aplicado, situações testadas e resultado. Não marque a homologação como
 concluída antes de executar os testes em Windows real.
+
+## 5. Interface 1.2 experimental (somente branch 1.2)
+
+- [ ] Instale Python 3.13 x64 completo com Tcl/Tk; abra `SEV-Video-Splitter.cmd`.
+- [ ] Confira a janela em diferentes escalas de exibição e resoluções; verifique
+  legibilidade, navegação com Tab e redimensionamento.
+- [ ] Adicione três gravações de teste, inclusive um caminho com espaços e acentos.
+  Tente adicionar a mesma gravação novamente: não deve duplicar a fila.
+- [ ] Selecione/remova uma gravação, defina o limite e destino e inicie a fila.
+- [ ] Observe as etapas no log, estado individual e progresso por arquivo.
+  A janela deve continuar respondendo durante o processamento.
+- [ ] Simule uma falha (por exemplo, arquivo inválido) e confira se a próxima
+  gravação é processada normalmente.
+- [ ] Durante a primeira divisão, use Parar após atual; confira que ela termina
+  e as seguintes permanecem pendentes. Reinicie depois e confira que a primeira
+  não é dividida novamente.
+- [ ] Selecione uma saída concluída, abra sua pasta e use Verificar.cmd para
+  conferir o manifesto. Compare os arquivos com os resultados do terminal.
+
+Os testes automatizados da fila não substituem a execução real da janela.
