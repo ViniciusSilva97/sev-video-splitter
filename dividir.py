@@ -9,6 +9,7 @@ import shutil
 import subprocess as sp
 import sys
 import tempfile
+import time
 import urllib.request
 import zipfile
 from decimal import Decimal, InvalidOperation
@@ -134,7 +135,50 @@ def verificar_decodificacao(parte, ff):
         raise ValueError(f'Falha na verificação integral de {parte.name}. Nenhuma saída será publicada.')
 
 
-def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=False, *, notificar=None):
+def interpretar_progresso(valor, duracao, decorrido):
+    """FFmpeg reporta out_time_us em microssegundos; ETA vale só para a tentativa atual."""
+    try:
+        fracao = int(valor) / 1_000_000 / duracao
+    except (ValueError, TypeError, ZeroDivisionError, OverflowError):
+        return None
+    if not math.isfinite(fracao):
+        return None
+    fracao = min(.99, max(0., fracao))
+    eta = decorrido * (1 - fracao) / fracao if decorrido >= 1 and fracao >= .02 else None
+    return fracao, eta
+
+
+def executar_segmentacao(cmd, work, duracao, tentativa, progresso=None):
+    if progresso is None:
+        return sp.run(cmd, cwd=work).returncode
+    fase = f'Divisão (tentativa {tentativa})'
+    progresso(fase, 0., None)
+    cmd = [arg for arg in cmd if arg != '-stats']
+    cmd[1:1] = ['-nostats', '-progress', 'pipe:1']
+    inicio = time.monotonic()
+    maior = 0.
+    with sp.Popen(cmd, cwd=work, stdout=sp.PIPE, text=True, encoding='utf-8',
+                  errors='replace') as processo:
+        try:
+            for linha in processo.stdout:
+                chave, sep, valor = linha.strip().partition('=')
+                if sep and chave == 'out_time_us':
+                    dado = interpretar_progresso(valor, duracao, time.monotonic() - inicio)
+                    if dado is not None and dado[0] >= maior:
+                        maior, eta = dado
+                        progresso(fase, maior, eta)
+            codigo = processo.wait()
+        except BaseException:
+            processo.kill()
+            processo.wait()
+            raise
+    if codigo == 0:
+        progresso(fase, 1., 0.)
+    return codigo
+
+
+def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=False, *,
+            notificar=None, progresso=None):
     """Divide localmente, mantendo o primeiro vídeo e todas as faixas de áudio."""
     def emitir(mensagem):
         if notificar is None:
@@ -168,7 +212,7 @@ def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=F
                    '-reset_timestamps', '1', '-segment_format_options', 'movflags=+faststart',
                    '-segment_list', lista.name, '-segment_list_type', 'csv', '-segment_list_size', '0',
                    'SEV-%04d.mp4']
-            if sp.run(cmd, cwd=work).returncode:
+            if executar_segmentacao(cmd, work, dur, tentativa + 1, progresso):
                 raise ValueError('Falha no FFmpeg. Confira o espaço livre e os codecs de todas as faixas; não há conversão automática.')
             partes = sorted(work.glob('SEV-*.mp4'), key=lambda p: int(p.stem.split('-')[1]))
             if not partes or any(p.stat().st_size == 0 for p in partes):
@@ -189,6 +233,8 @@ def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=F
         intervalos = ler_intervalos(lista, partes)
         alertas = alertas_temporais(intervalos, dur)
         registros = []
+        if progresso:
+            progresso('Validação das partes', 0., None)
         for ordem, (p, (inicio, fim)) in enumerate(zip(partes, intervalos), 1):
             duracao_parte, video_parte, audios_parte = inspecionar(p, ff)
             if video_parte != video or audios_parte != audios:
@@ -205,6 +251,8 @@ def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=F
                 'sha256': sha256_arquivo(p),
             })
             emitir(f'{p.name} | {tamanho / 1e6:.2f} MB')
+            if progresso:
+                progresso('Validação das partes', ordem / len(partes), None)
         for alerta in alertas:
             emitir(f'Aviso: {alerta}')
         manifesto = {

@@ -5,7 +5,10 @@
 - Progresso por arquivos processados e parada segura após a gravação atual.
 - Orquestrador separado da interface, com testes de falhas, ordem, configuração e parada.
 - Motor 1.1 emite notificações de etapa para a interface sem alterar o modo de terminal.
-- Lançador Windows exige Python 3.13 completo com Tcl/Tk; versão gráfica ainda não homologada.
+- Lançador Windows detecta Python 3.11+ com Tcl/Tk usando `py -3` ou `python`, sem exigir 3.13.
+- Progresso real de cada tentativa FFmpeg, ETA parcial e progresso de validação, além da barra da fila.
+- Perfis padrão e personalizados de limite e verificação, persistidos localmente sem caminhos de gravações.
+- Abertura da interface anterior confirmada pelo usuário em Windows/Python 3.15.3 via PowerShell; novo lançador e recursos ainda precisam de homologação.
 
 ## 1.1 — em desenvolvimento
 - Copia todas as faixas de áudio compatíveis com MP4, sem misturá-las ou recodificá-las.

@@ -10,7 +10,7 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parent
 ARQUIVOS = ('dividir.py', 'verificar.py', 'Dividir.cmd', 'Verificar.cmd',
             'LEIA-ME.txt', 'README.md', 'CHANGELOG.md', 'ROADMAP.md', 'HOMOLOGACAO.md',
-            'interface.py', 'fila.py', 'SEV-Video-Splitter.cmd')
+            'interface.py', 'fila.py', 'perfis.py', 'SEV-Video-Splitter.cmd')
 OBRIGATORIOS = {'python.exe', 'python313.dll', 'python313.zip', 'python313._pth', 'license.txt'}
 MAX_PYTHON = 100 * 1024 * 1024
 

@@ -16,9 +16,10 @@ class TestFila(unittest.TestCase):
     def emitir(self, *evento):
         self.eventos.append(evento)
 
-    def processar(self, arquivo, ff, limite, destino, verificar, *, notificar):
+    def processar(self, arquivo, ff, limite, destino, verificar, *, notificar, progresso):
         self.chamadas.append((arquivo, ff, limite, destino, verificar))
         notificar('Etapa de teste')
+        progresso('Divisão', .5, 3.)
         return Path('saida') / arquivo.stem
 
     def rodar(self, processar=None, preparar=lambda: 'ffmpeg'):
@@ -32,6 +33,7 @@ class TestFila(unittest.TestCase):
         self.assertEqual([e[1] for e in self.eventos if e[0] == 'sucesso'], ['1', '2', '3'])
         self.assertEqual(self.eventos[-1][0], 'fim')
         self.assertIn(('log', '1', 'Etapa de teste'), self.eventos)
+        self.assertIn(('progresso', '1', ('Divisão', .5, 3.)), self.eventos)
 
     def test_falha_individual_nao_interrompe_fila(self):
         def processar(*args, **kwargs):

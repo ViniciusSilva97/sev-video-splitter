@@ -8,10 +8,11 @@ import sys
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from dividir import limite_mb
 from fila import Configuracao, Trabalho, executar_fila
+from perfis import PADROES, caminho_perfis, carregar, salvar
 
 BG = '#10171f'
 PANEL = '#1a2632'
@@ -25,8 +26,8 @@ class Aplicativo:
     def __init__(self, root, arquivos=()):
         self.root = root
         root.title('SEV Video Splitter | 1.2 em desenvolvimento')
-        root.geometry('1000x690')
-        root.minsize(800, 590)
+        root.geometry('1000x770')
+        root.minsize(840, 660)
         root.configure(bg=BG)
         self.eventos = queue.Queue()
         self.parar = threading.Event()
@@ -39,9 +40,24 @@ class Aplicativo:
         self.verificar = tk.BooleanVar(value=False)
         self.status = tk.StringVar(value='Selecione uma ou mais gravações.')
         self.contagem = tk.StringVar(value='0 arquivos')
+        self.individual = tk.StringVar(value='Arquivo atual — aguardando')
+        self.lote = tk.StringVar(value='Fila — aguardando')
+        self.nome_perfil = tk.StringVar(value=next(iter(PADROES)))
+        self.perfis_path = caminho_perfis()
+        self.perfis_erro = None
+        try:
+            self.perfis = carregar(self.perfis_path)
+        except (OSError, ValueError) as e:
+            self.perfis = {}
+            self.perfis_erro = str(e)
         self._estilo()
         self._layout()
+        self.aplicando_perfil = False
+        self.limite.trace_add('write', self.marcar_personalizado)
+        self.verificar.trace_add('write', self.marcar_personalizado)
         self.adicionar(arquivos)
+        if self.perfis_erro:
+            self.escrever('Não foi possível ler os perfis locais: ' + self.perfis_erro)
         self.root.protocol('WM_DELETE_WINDOW', self.fechar)
         self.root.after(100, self.consumir_eventos)
 
@@ -64,6 +80,9 @@ class Aplicativo:
         estilo.map('Primary.TButton', background=[('disabled', FIELD), ('active', '#a0f1cf')],
                    foreground=[('disabled', MUTED), ('active', BG)])
         estilo.configure('TEntry', insertcolor=TEXT, padding=6)
+        estilo.configure('TCombobox', padding=5)
+        estilo.map('TCombobox', fieldbackground=[('readonly', FIELD)],
+                   foreground=[('readonly', TEXT)])
         estilo.configure('TCheckbutton', background=PANEL, foreground=TEXT)
         estilo.map('TCheckbutton', background=[('active', PANEL)])
         estilo.configure('Treeview', background=PANEL, fieldbackground=PANEL, foreground=TEXT,
@@ -95,6 +114,13 @@ class Aplicativo:
         ttk.Label(config, text='Destino vazio: ao lado de cada original.', style='Panel.TLabel').grid(row=1, column=2, columnspan=3, sticky='w', pady=(8, 0))
         self.check = ttk.Checkbutton(config, text='Verificação integral', variable=self.verificar)
         self.check.grid(row=1, column=0, columnspan=2, sticky='w', pady=(8, 0))
+        ttk.Label(config, text='Perfil', style='Panel.TLabel').grid(row=2, column=0, sticky='w', pady=(10, 0))
+        self.combo_perfil = ttk.Combobox(config, textvariable=self.nome_perfil, state='readonly',
+                                        values=tuple(PADROES) + tuple(self.perfis))
+        self.combo_perfil.grid(row=2, column=1, columnspan=3, sticky='ew', pady=(10, 0))
+        self.combo_perfil.bind('<<ComboboxSelected>>', self.aplicar_perfil)
+        self.btn_perfil = ttk.Button(config, text='Salvar perfil', command=self.salvar_perfil)
+        self.btn_perfil.grid(row=2, column=4, padx=(6, 0), pady=(10, 0))
 
         quadro = ttk.Frame(area)
         quadro.grid(row=3, column=0, sticky='nsew')
@@ -129,8 +155,12 @@ class Aplicativo:
         self.btn_parar.pack(side='right', padx=6)
         self.btn_abrir = ttk.Button(acoes, text='Abrir saída selecionada', command=self.abrir_saida)
         self.btn_abrir.pack(side='left')
+        ttk.Label(area, textvariable=self.individual, style='Muted.TLabel').grid(row=6, column=0, sticky='w', pady=(9, 2))
+        self.progresso_atual = ttk.Progressbar(area, mode='determinate', maximum=100)
+        self.progresso_atual.grid(row=7, column=0, sticky='ew')
+        ttk.Label(area, textvariable=self.lote, style='Muted.TLabel').grid(row=8, column=0, sticky='w', pady=(6, 2))
         self.progress = ttk.Progressbar(area, mode='determinate')
-        self.progress.grid(row=6, column=0, sticky='ew', pady=(12, 4))
+        self.progress.grid(row=9, column=0, sticky='ew', pady=(0, 4))
         painel_log = ttk.Frame(area)
         painel_log.grid(row=5, column=0, sticky='nsew')
         painel_log.columnconfigure(0, weight=1)
@@ -142,9 +172,9 @@ class Aplicativo:
         scroll_log = ttk.Scrollbar(painel_log, orient='vertical', command=self.log.yview)
         self.log.configure(yscrollcommand=scroll_log.set)
         scroll_log.grid(row=1, column=1, sticky='ns')
-        ttk.Label(area, textvariable=self.status, style='Muted.TLabel', wraplength=730).grid(row=7, column=0, sticky='w')
+        ttk.Label(area, textvariable=self.status, style='Muted.TLabel', wraplength=730).grid(row=10, column=0, sticky='w')
         self.controles = (self.campo_limite, self.campo_destino, self.btn_destino, self.check,
-                          self.btn_add, self.btn_rem, self.btn_iniciar)
+                          self.btn_add, self.btn_rem, self.btn_iniciar, self.btn_perfil, self.combo_perfil)
 
     def escrever(self, texto):
         self.log.configure(state='normal')
@@ -154,6 +184,53 @@ class Aplicativo:
             self.log.delete('1.0', '301.0')
         self.log.see('end')
         self.log.configure(state='disabled')
+
+    def marcar_personalizado(self, *_args):
+        if self.aplicando_perfil:
+            return
+        perfil = (PADROES | self.perfis).get(self.nome_perfil.get())
+        try:
+            limite = limite_mb(self.limite.get().strip())
+        except argparse.ArgumentTypeError:
+            limite = None
+        if perfil is None or perfil['limite'] != limite or perfil['verificar'] != self.verificar.get():
+            self.nome_perfil.set('Personalizado')
+
+    def aplicar_perfil(self, _evento=None):
+        perfil = (PADROES | self.perfis).get(self.nome_perfil.get())
+        if perfil:
+            self.aplicando_perfil = True
+            try:
+                # Evita arredondamento ou notação científica em limites fracionários.
+                self.limite.set(str(perfil['limite'] // 1_000_000) +
+                                (f".{perfil['limite'] % 1_000_000:06d}".rstrip('0')
+                                 if perfil['limite'] % 1_000_000 else ''))
+                self.verificar.set(perfil['verificar'])
+            finally:
+                self.aplicando_perfil = False
+
+    def salvar_perfil(self):
+        if self.perfis_erro:
+            messagebox.showerror('Perfis locais', 'O arquivo existente não pôde ser lido. '
+                                 'Corrija-o ou mova-o antes de salvar: ' + str(self.perfis_path))
+            return
+        try:
+            limite = limite_mb(self.limite.get().strip())
+            nome = simpledialog.askstring('Salvar perfil', 'Nome do perfil:', parent=self.root)
+            if nome is None:
+                return
+            nome = nome.strip()
+            if nome in self.perfis and not messagebox.askyesno('Perfil existente', 'Substituir este perfil?'):
+                return
+            novos = self.perfis | {nome: {'limite': limite, 'verificar': self.verificar.get()}}
+            salvar(self.perfis_path, novos)
+        except (argparse.ArgumentTypeError, OSError, ValueError) as e:
+            messagebox.showerror('Perfil inválido', str(e))
+            return
+        self.perfis = novos
+        self.combo_perfil.configure(values=tuple(PADROES) + tuple(self.perfis))
+        self.nome_perfil.set(nome)
+        self.escrever(f'Perfil local salvo: {nome}')
 
     def escolher_arquivos(self):
         self.adicionar(filedialog.askopenfilenames(title='Selecionar gravações', filetypes=[
@@ -212,6 +289,9 @@ class Aplicativo:
         self.ativa = True
         self.total_lote, self.finalizados = len(trabalhos), 0
         self.progress.configure(maximum=self.total_lote, value=0)
+        self.progresso_atual.configure(value=0)
+        self.individual.set('Arquivo atual — preparando')
+        self.lote.set(f'Fila — 0/{self.total_lote}')
         for controle in self.controles:
             controle.configure(state='disabled')
         self.btn_parar.configure(state='normal')
@@ -222,6 +302,7 @@ class Aplicativo:
     def solicitar_parada(self):
         self.parar.set()
         self.btn_parar.configure(state='disabled')
+        self.status.set('Parada solicitada — finalizando o atual.')
         self.escrever('Parada solicitada. O arquivo atual será finalizado com segurança.')
 
     def consumir_eventos(self):
@@ -236,9 +317,24 @@ class Aplicativo:
                     self.status.set(msg)
             elif tipo == 'estado':
                 self.atualizar(iid, msg)
+                self.progresso_atual.configure(value=0)
+                self.individual.set('Arquivo atual — preparando')
+            elif tipo == 'progresso':
+                fase, fracao, eta = msg
+                self.progresso_atual.configure(value=fracao * 100)
+                estimativa = ''
+                if eta is not None and fracao < 1:
+                    segundos = max(1, int(eta + .5))
+                    minutos, segundos = divmod(segundos, 60)
+                    estimativa = f' · ~{minutos}m {segundos:02d}s nesta tentativa'
+                self.individual.set(f'{fase} — {fracao * 100:.0f}%{estimativa}')
             elif tipo in ('sucesso', 'falha'):
                 self.finalizados += 1
                 self.progress.configure(value=self.finalizados)
+                self.lote.set(f'Fila — {self.finalizados}/{self.total_lote} processado(s)')
+                self.individual.set('Arquivo atual — concluído' if tipo == 'sucesso' else 'Arquivo atual — falha')
+                if tipo == 'sucesso':
+                    self.progresso_atual.configure(value=100)
                 self.atualizar(iid, 'Concluído' if tipo == 'sucesso' else 'Falha', msg)
                 self.escrever(('Saída: ' if tipo == 'sucesso' else 'Erro: ') + msg)
             elif tipo == 'erro_motor':
@@ -247,7 +343,7 @@ class Aplicativo:
             elif tipo == 'fim':
                 self.ativa = False
                 for controle in self.controles:
-                    controle.configure(state='normal')
+                    controle.configure(state='readonly' if controle is self.combo_perfil else 'normal')
                 self.btn_parar.configure(state='disabled')
                 self.status.set(f'{msg} {self.finalizados}/{self.total_lote} arquivo(s) processado(s).')
         self.root.after(100, self.consumir_eventos)

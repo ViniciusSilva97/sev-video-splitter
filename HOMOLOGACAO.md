@@ -62,7 +62,12 @@ concluída antes de executar os testes em Windows real.
 
 ## 5. Interface 1.2 experimental (somente branch 1.2)
 
-- [ ] Instale Python 3.13 x64 completo com Tcl/Tk; abra `SEV-Video-Splitter.cmd`.
+- [x] Abertura da interface anterior confirmada pelo usuário via `py -3 interface.py`
+  em Windows/Python 3.15.3.
+- [ ] Com Python 3.11+ x64 completo com Tcl/Tk, abra `SEV-Video-Splitter.cmd`
+  pelo duplo clique, também com Python 3.15.3; confirme que não exige 3.13.
+- [ ] Teste o diagnóstico em máquina sem Python/Tkinter e a alternativa `python`
+  quando o lançador `py` não estiver presente.
 - [ ] Confira a janela em diferentes escalas de exibição e resoluções; verifique
   legibilidade, navegação com Tab e redimensionamento.
 - [ ] Adicione três gravações de teste, inclusive um caminho com espaços e acentos.
@@ -70,6 +75,10 @@ concluída antes de executar os testes em Windows real.
 - [ ] Selecione/remova uma gravação, defina o limite e destino e inicie a fila.
 - [ ] Observe as etapas no log, estado individual e progresso por arquivo.
   A janela deve continuar respondendo durante o processamento.
+- [ ] Teste um vídeo longo e um limite que exija novas tentativas. Confira barra
+  individual, ETA parcial, reinício do progresso e etapa de validação.
+- [ ] Escolha um perfil padrão, ajuste os valores e salve um perfil personalizado.
+  Feche e reabra a janela; confira a persistência e que o destino não é salvo.
 - [ ] Simule uma falha (por exemplo, arquivo inválido) e confira se a próxima
   gravação é processada normalmente.
 - [ ] Durante a primeira divisão, use Parar após atual; confira que ela termina

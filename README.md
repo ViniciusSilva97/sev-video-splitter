@@ -15,16 +15,19 @@ Divisor de lives do SEV Games para preparar gravações grandes para edição, s
 
 ## Versão 1.2 em desenvolvimento — interface desktop
 
-A primeira interface é experimental e usa a mesma base de divisão 1.1. Instale o Python 3.13 x64 completo com Tcl/Tk e execute `SEV-Video-Splitter.cmd` ou:
+A interface experimental usa a mesma base de divisão 1.1. Instale Python 3.11 ou superior x64 completo com Tcl/Tk e execute `SEV-Video-Splitter.cmd` ou:
 
 ```powershell
-py -3.13 interface.py
+py -3 interface.py
 ```
 
 Selecione vários vídeos, configure o limite/destino e inicie a fila. A divisão usa
 o mesmo motor local e mantém as faixas de áudio. Cada gravação tem uma saída
-independente. A barra informa o número de arquivos processados (incluindo falhas),
-não porcentagem de bytes; a atividade exibe as etapas. Uma falha individual não
+independente. A barra da fila informa o número de arquivos processados (incluindo falhas).
+A barra individual acompanha o tempo de mídia reportado pelo FFmpeg em cada tentativa
+de divisão, e estima o tempo restante dessa tentativa quando existe amostragem suficiente.
+Ela reinicia quando há novos cortes para respeitar o limite e, posteriormente, mostra
+a quantidade de partes validadas. A ETA não inclui novas tentativas, verificação ou hash. Uma falha individual não
 interrompe as outras gravações. Após a execução, abra a saída selecionada ou
 reinicie a fila para tentar novamente os itens pendentes e com falha.
 
@@ -33,8 +36,16 @@ o atual termine; ainda não cancela uma divisão em andamento. A janela não fec
 normalmente enquanto a fila está ativa. Não feche o console à força.
 O Python embeddable não inclui Tcl/Tk; o ZIP portátil anterior continua
 compatível com os lançadores de terminal, mas a interface exige Python completo.
-Por enquanto não há arrastar e soltar dentro da janela, estimativa de tempo,
-perfis persistentes ou progresso por tempo do vídeo. A interface ainda requer
+O lançador detecta Python 3.11+ com Tkinter por `py -3` e, como alternativa,
+por `python`. Exibe mensagem se nenhum funcionar. A abertura da versão anterior
+foi confirmada pelo usuário no Windows com Python 3.15.3 via PowerShell; este
+novo lançador ainda precisa de homologação em Windows.
+
+Escolha um perfil padrão (100, 250, 450 MB ou 1 GB, além de conferência integral).
+Para salvar um perfil próprio, configure limite e verificação e clique em
+**Salvar perfil**. Os perfis são gravados em `%LOCALAPPDATA%\SEV-Video-Splitter\perfis.json`
+no Windows, sem nomes ou caminhos das gravações. O destino continua independente.
+Por enquanto não há arrastar e soltar dentro da janela ou cancelamento do arquivo atual. A interface ainda requer
 homologação visual e funcional em Windows real.
 
 ## Como usar no Windows 10/11 x64
@@ -121,6 +132,6 @@ Para rodar os testes automatizados, instale FFmpeg (com libx264 e AAC) e FFprobe
 python -m unittest discover -s tests -v
 ```
 
-Os testes geram arquivos sintéticos temporários e conferem limite, ordem, duração aproximada, streams (inclusive seis faixas como no OBS), preservação do original, destino, argumentos, falhas, cancelamento, manifesto, hashes dos pacotes do exemplo multifaixa, avisos de continuidade e decodificação integral. Também há testes do empacotador, verificador independente, orquestrador da fila e integração das notificações do motor. Não exigem gravações do canal.
+Os testes geram arquivos sintéticos temporários e conferem limite, ordem, duração aproximada, streams (inclusive seis faixas como no OBS), preservação do original, destino, argumentos, falhas, cancelamento, manifesto, hashes dos pacotes do exemplo multifaixa, avisos de continuidade e decodificação integral. Também há testes do empacotador, verificador independente, orquestrador da fila, perfis locais, cálculo de progresso e integração das notificações do motor. Não exigem gravações do canal.
 
 Veja [ROADMAP.md](ROADMAP.md) e [CHANGELOG.md](CHANGELOG.md).

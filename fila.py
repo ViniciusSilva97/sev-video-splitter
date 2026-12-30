@@ -33,7 +33,8 @@ def executar_fila(trabalhos, config, parar: Event, emitir, preparar=motor, proce
             emitir('log', item.id, f'Iniciando: {item.origem.name}')
             try:
                 pasta = processar(item.origem, ff, config.limite, config.destino, config.verificar,
-                                   notificar=lambda mensagem: emitir('log', item.id, mensagem))
+                                   notificar=lambda mensagem: emitir('log', item.id, mensagem),
+                                   progresso=lambda *dados: emitir('progresso', item.id, dados))
             except Exception as e:
                 emitir('falha', item.id, str(e))
             else:

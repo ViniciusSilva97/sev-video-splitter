@@ -25,9 +25,13 @@
 - [x] Status por arquivo, progresso por quantidade processada, registro de atividade e acesso à saída.
 - [x] Parada segura após o arquivo atual, retomada manual das pendências e falhas.
 - [ ] Arrastar e soltar diretamente na janela, reordenação e persistência da fila.
-- [ ] Progresso temporal do arquivo atual, estimativa de tempo, cancelamento imediato seguro e perfis.
+- [x] Progresso temporal da tentativa de divisão, estimativa parcial e progresso de validação.
+- [x] Perfis padrão e personalizados persistidos localmente.
+- [x] Lançador compatível com Python 3.11+ e diagnóstico de Tkinter.
+- [ ] Cancelamento imediato seguro e estimativa global da fila.
 - [ ] Verificador integrado à interface e distribuição portátil com Tcl/Tk.
-- [ ] Homologação visual e funcional no Windows.
+- [x] Abertura da interface anterior confirmada em Windows com Python 3.15.3 via PowerShell.
+- [ ] Homologação visual e funcional completa no Windows, incluindo o lançador atualizado.
 
 ## 1.3 — Ferramentas para editores
 - Dividir por duração ou intervalos e extrair trechos por timestamps.
