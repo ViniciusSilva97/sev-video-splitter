@@ -28,8 +28,10 @@
 - [x] Progresso temporal da tentativa de divisão, estimativa parcial e progresso de validação.
 - [x] Perfis padrão e personalizados persistidos localmente.
 - [x] Lançador compatível com Python 3.11+ e diagnóstico de Tkinter.
-- [ ] Cancelamento imediato seguro e estimativa global da fila.
-- [ ] Verificador integrado à interface e distribuição portátil com Tcl/Tk.
+- [x] Cancelamento do arquivo atual com encerramento do subprocesso, limpeza e preservação das saídas concluídas.
+- [ ] Estimativa global da fila.
+- [x] Verificador de manifesto integrado à interface, em segundo plano.
+- [ ] Distribuição portátil com Tcl/Tk.
 - [x] Abertura da interface anterior confirmada em Windows com Python 3.15.3 via PowerShell.
 - [ ] Homologação visual e funcional completa no Windows, incluindo o lançador atualizado.
 

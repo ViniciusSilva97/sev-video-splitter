@@ -29,11 +29,23 @@ de divisão, e estima o tempo restante dessa tentativa quando existe amostragem 
 Ela reinicia quando há novos cortes para respeitar o limite e, posteriormente, mostra
 a quantidade de partes validadas. A ETA não inclui novas tentativas, verificação ou hash. Uma falha individual não
 interrompe as outras gravações. Após a execução, abra a saída selecionada ou
-reinicie a fila para tentar novamente os itens pendentes e com falha.
+reinicie a fila para tentar novamente os itens pendentes, cancelados e com falha.
 
 O botão **Parar após atual** evita começar o próximo arquivo, mas permite que
-o atual termine; ainda não cancela uma divisão em andamento. A janela não fecha
-normalmente enquanto a fila está ativa. Não feche o console à força.
+o atual termine. **Cancelar atual** interrompe o processamento em andamento
+e para a fila; o motor encerra apenas o subprocesso FFmpeg da divisão, aguarda
+sua saída e descarta a pasta temporária. O original e as saídas já concluídas
+são preservados. A fila mantém as pendências e permite reiniciar. Se o pedido
+chegar depois da publicação final, a saída completa é mantida. Durante o
+download inicial do FFmpeg ou operações de disco bloqueadas, o cancelamento
+pode aguardar a etapa em execução; não feche o console à força.
+
+Use **Verificar partes** para selecionar uma pasta com manifesto.json,
+inclusive uma pasta copiada de outro computador. A conferência funciona
+em segundo plano, sem FFmpeg, verifica ordem, nomes, tamanho e SHA-256 e
+mostra resultado e divergências no registro de atividade. Não modifica
+os arquivos. A conferência não pode ser interrompida pela interface nesta
+versão; aguarde sua conclusão antes de fechar a janela ou iniciar uma fila.
 O Python embeddable não inclui Tcl/Tk; o ZIP portátil anterior continua
 compatível com os lançadores de terminal, mas a interface exige Python completo.
 O lançador detecta Python 3.11+ com Tkinter por `py -3` e, como alternativa,
@@ -45,7 +57,7 @@ Escolha um perfil padrão (100, 250, 450 MB ou 1 GB, além de conferência integ
 Para salvar um perfil próprio, configure limite e verificação e clique em
 **Salvar perfil**. Os perfis são gravados em `%LOCALAPPDATA%\SEV-Video-Splitter\perfis.json`
 no Windows, sem nomes ou caminhos das gravações. O destino continua independente.
-Por enquanto não há arrastar e soltar dentro da janela ou cancelamento do arquivo atual. A interface ainda requer
+Por enquanto não há arrastar e soltar dentro da janela. A interface ainda requer
 homologação visual e funcional em Windows real.
 
 ## Como usar no Windows 10/11 x64

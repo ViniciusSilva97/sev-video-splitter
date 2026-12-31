@@ -37,3 +37,8 @@ de terminal. Parar após atual conclui a gravação em processamento.
 O novo lançador detecta Python automaticamente. Selecione um perfil padrão ou
 salve seu próprio perfil. As barras mostram o progresso da tentativa atual
 e da fila; a estimativa da tentativa não inclui as etapas posteriores.
+
+Cancelar atual interrompe a divisão atual e para a fila (originais e partes
+já publicadas permanecem). Parar após atual termina a divisão normalmente.
+Verificar partes confere nomes, tamanhos e SHA-256 de uma pasta selecionada,
+em segundo plano, sem FFmpeg.

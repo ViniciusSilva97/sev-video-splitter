@@ -11,7 +11,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from dividir import limite_mb
-from fila import Configuracao, Trabalho, executar_fila
+from fila import Configuracao, Trabalho, executar_fila, executar_verificacao
 from perfis import PADROES, caminho_perfis, carregar, salvar
 
 BG = '#10171f'
@@ -31,7 +31,9 @@ class Aplicativo:
         root.configure(bg=BG)
         self.eventos = queue.Queue()
         self.parar = threading.Event()
+        self.cancelar = threading.Event()
         self.ativa = False
+        self.conferindo = False
         self.itens = {}
         self.proximo = 0
         self.total_lote = self.finalizados = 0
@@ -142,6 +144,7 @@ class Aplicativo:
             self.tabela.column(coluna, width=largura, minwidth=100, stretch=estica)
         self.tabela.tag_configure('Concluído', foreground=ACCENT)
         self.tabela.tag_configure('Falha', foreground='#ff9999')
+        self.tabela.tag_configure('Cancelado', foreground='#e8bc75')
         self.tabela.grid(row=1, column=0, sticky='nsew')
         scroll = ttk.Scrollbar(quadro, orient='vertical', command=self.tabela.yview)
         self.tabela.configure(yscrollcommand=scroll.set)
@@ -153,8 +156,12 @@ class Aplicativo:
         self.btn_iniciar.pack(side='right')
         self.btn_parar = ttk.Button(acoes, text='Parar após atual', command=self.solicitar_parada, state='disabled')
         self.btn_parar.pack(side='right', padx=6)
+        self.btn_cancelar = ttk.Button(acoes, text='Cancelar atual', command=self.solicitar_cancelamento, state='disabled')
+        self.btn_cancelar.pack(side='right', padx=2)
         self.btn_abrir = ttk.Button(acoes, text='Abrir saída selecionada', command=self.abrir_saida)
         self.btn_abrir.pack(side='left')
+        self.btn_conferir = ttk.Button(acoes, text='Verificar partes', command=self.conferir_saida)
+        self.btn_conferir.pack(side='left', padx=6)
         ttk.Label(area, textvariable=self.individual, style='Muted.TLabel').grid(row=6, column=0, sticky='w', pady=(9, 2))
         self.progresso_atual = ttk.Progressbar(area, mode='determinate', maximum=100)
         self.progresso_atual.grid(row=7, column=0, sticky='ew')
@@ -174,7 +181,7 @@ class Aplicativo:
         scroll_log.grid(row=1, column=1, sticky='ns')
         ttk.Label(area, textvariable=self.status, style='Muted.TLabel', wraplength=730).grid(row=10, column=0, sticky='w')
         self.controles = (self.campo_limite, self.campo_destino, self.btn_destino, self.check,
-                          self.btn_add, self.btn_rem, self.btn_iniciar, self.btn_perfil, self.combo_perfil)
+                          self.btn_add, self.btn_rem, self.btn_iniciar, self.btn_perfil, self.combo_perfil, self.btn_conferir)
 
     def escrever(self, texto):
         self.log.configure(state='normal')
@@ -250,7 +257,7 @@ class Aplicativo:
         self.contagem.set(f'{len(self.itens)} arquivo(s)')
 
     def remover(self):
-        if self.ativa:
+        if self.ativa or self.conferindo:
             return
         for iid in self.tabela.selection():
             self.tabela.delete(iid)
@@ -268,7 +275,7 @@ class Aplicativo:
         self.tabela.item(iid, values=(str(item['origem']), status, saida), tags=(status,))
 
     def iniciar(self):
-        if self.ativa:
+        if self.ativa or self.conferindo:
             return
         trabalhos = [Trabalho(iid, item['origem']) for iid, item in self.itens.items() if item['status'] != 'Concluído']
         if not trabalhos:
@@ -286,6 +293,7 @@ class Aplicativo:
             self.atualizar(trabalho.id, 'Pendente')
         config = Configuracao(limite, destino, self.verificar.get())
         self.parar.clear()
+        self.cancelar.clear()
         self.ativa = True
         self.total_lote, self.finalizados = len(trabalhos), 0
         self.progress.configure(maximum=self.total_lote, value=0)
@@ -295,15 +303,52 @@ class Aplicativo:
         for controle in self.controles:
             controle.configure(state='disabled')
         self.btn_parar.configure(state='normal')
+        self.btn_cancelar.configure(state='normal')
         self.status.set('Preparando fila...')
         threading.Thread(target=executar_fila, args=(trabalhos, config, self.parar,
-                         lambda *evento: self.eventos.put(evento)), daemon=False).start()
+                         lambda *evento: self.eventos.put(evento)), kwargs={'cancelar': self.cancelar}, daemon=False).start()
 
     def solicitar_parada(self):
         self.parar.set()
         self.btn_parar.configure(state='disabled')
         self.status.set('Parada solicitada — finalizando o atual.')
         self.escrever('Parada solicitada. O arquivo atual será finalizado com segurança.')
+
+    def solicitar_cancelamento(self):
+        if not self.ativa or self.cancelar.is_set():
+            return
+        if not messagebox.askyesno('Cancelar divisão', 'Interromper o arquivo atual e parar a fila? '
+                                   'As partes temporárias serão descartadas. O original e as saídas já concluídas permanecem.'):
+            return
+        if not self.ativa:
+            return
+        self.cancelar.set()
+        self.parar.set()
+        self.btn_parar.configure(state='disabled')
+        self.btn_cancelar.configure(state='disabled')
+        self.status.set('Cancelamento solicitado — aguardando limpeza...')
+        self.escrever('Cancelamento solicitado. Aguardando o motor encerrar.')
+
+    def conferir_saida(self):
+        if self.ativa or self.conferindo:
+            return
+        selecao = self.tabela.selection()
+        inicial = None
+        if len(selecao) == 1 and self.itens[selecao[0]]['status'] == 'Concluído':
+            inicial = self.itens[selecao[0]]['saida']
+        opcoes = {'title': 'Selecione a pasta com manifesto.json', 'mustexist': True}
+        if inicial and Path(inicial).is_dir():
+            opcoes['initialdir'] = inicial
+        pasta = filedialog.askdirectory(**opcoes)
+        if not pasta:
+            return
+        self.conferindo = True
+        for controle in self.controles:
+            controle.configure(state='disabled')
+        self.status.set('Verificando nomes, tamanhos e SHA-256 das partes...')
+        self.escrever('Iniciando conferência: ' + pasta)
+        threading.Thread(target=executar_verificacao, args=(Path(pasta), lambda *evento: self.eventos.put(evento)),
+                         daemon=False).start()
 
     def consumir_eventos(self):
         for _ in range(100):
@@ -337,6 +382,32 @@ class Aplicativo:
                     self.progresso_atual.configure(value=100)
                 self.atualizar(iid, 'Concluído' if tipo == 'sucesso' else 'Falha', msg)
                 self.escrever(('Saída: ' if tipo == 'sucesso' else 'Erro: ') + msg)
+            elif tipo == 'cancelado':
+                self.atualizar(iid, 'Cancelado', msg)
+                self.individual.set('Arquivo atual — cancelado')
+                self.progresso_atual.configure(value=0)
+                self.escrever(msg)
+            elif tipo == 'verificacao_resultado':
+                quantidade, erros = msg
+                if erros:
+                    for erro in erros:
+                        self.escrever('Erro: ' + erro)
+                    resumo = f'Conferência: {len(erros)} divergência(s) em um conjunto de {quantidade} parte(s). Consulte a atividade.'
+                    self.status.set(resumo)
+                    messagebox.showwarning('Verificação', resumo)
+                else:
+                    resumo = f'Conferência concluída: {quantidade} parte(s) correspondem ao manifesto.'
+                    self.status.set(resumo)
+                    self.escrever(resumo)
+                    messagebox.showinfo('Verificação', resumo)
+            elif tipo == 'verificacao_erro':
+                self.status.set('Falha na conferência.')
+                self.escrever('Erro: ' + msg)
+                messagebox.showerror('Verificação', msg)
+            elif tipo == 'verificacao_fim':
+                self.conferindo = False
+                for controle in self.controles:
+                    controle.configure(state='readonly' if controle is self.combo_perfil else 'normal')
             elif tipo == 'erro_motor':
                 self.escrever('Erro ao preparar o motor: ' + msg)
                 messagebox.showerror('FFmpeg', msg)
@@ -345,6 +416,7 @@ class Aplicativo:
                 for controle in self.controles:
                     controle.configure(state='readonly' if controle is self.combo_perfil else 'normal')
                 self.btn_parar.configure(state='disabled')
+                self.btn_cancelar.configure(state='disabled')
                 self.status.set(f'{msg} {self.finalizados}/{self.total_lote} arquivo(s) processado(s).')
         self.root.after(100, self.consumir_eventos)
 
@@ -368,7 +440,9 @@ class Aplicativo:
 
     def fechar(self):
         if self.ativa:
-            messagebox.showinfo('Processamento ativo', 'Aguarde a conclusão ou use Parar após atual antes de fechar.')
+            messagebox.showinfo('Processamento ativo', 'Aguarde a conclusão ou use Cancelar atual antes de fechar.')
+        elif self.conferindo:
+            messagebox.showinfo('Conferência ativa', 'Aguarde a conferência dos arquivos antes de fechar.')
         else:
             self.root.destroy()
 

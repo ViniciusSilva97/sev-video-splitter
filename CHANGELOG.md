@@ -10,6 +10,10 @@
 - Perfis padrão e personalizados de limite e verificação, persistidos localmente sem caminhos de gravações.
 - Abertura da interface anterior confirmada pelo usuário em Windows/Python 3.15.3 via PowerShell; novo lançador e recursos ainda precisam de homologação.
 
+- Cancelamento do arquivo atual na interface: encerra subprocessos da divisão, verifica cancelamento durante hashes, limpa temporários e mantém pendências.
+- Verificador independente do manifesto integrado à interface, com resultado e divergências no log.
+- Testes de cancelamento real, processo sem saída, retomada e verificador em segundo plano.
+
 ## 1.1 — em desenvolvimento
 - Copia todas as faixas de áudio compatíveis com MP4, sem misturá-las ou recodificá-las.
 - Limite configurável por `--limite-mb` e pasta existente por `--destino`, com 450 MB como padrão.

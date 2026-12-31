@@ -84,7 +84,13 @@ concluída antes de executar os testes em Windows real.
 - [ ] Durante a primeira divisão, use Parar após atual; confira que ela termina
   e as seguintes permanecem pendentes. Reinicie depois e confira que a primeira
   não é dividida novamente.
-- [ ] Selecione uma saída concluída, abra sua pasta e use Verificar.cmd para
-  conferir o manifesto. Compare os arquivos com os resultados do terminal.
+- [ ] Inicie outra fila, use Cancelar atual durante a divisão e confirme que
+  não há saída final incompleta, o original e saídas anteriores não mudaram e
+  os demais itens estão pendentes. Reinicie a fila.
+- [ ] Repita o cancelamento durante a verificação integral ou cálculo de hashes.
+- [ ] Selecione uma saída concluída, clique em Verificar partes e confirme a
+  pasta. Repita com outra pasta copiada, com uma parte ausente e com uma parte
+  alterada (somente cópia de teste). Confira os detalhes no log e a concordância
+  com Verificar.cmd. A janela deve continuar respondendo enquanto confere.
 
 Os testes automatizados da fila não substituem a execução real da janela.

@@ -9,9 +9,11 @@ import shutil
 import subprocess as sp
 import sys
 import tempfile
+import threading
 import time
 import urllib.request
 import zipfile
+from contextlib import contextmanager
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -66,10 +68,62 @@ def limite_mb(valor):
         raise argparse.ArgumentTypeError('Informe um limite positivo em MB (até 1000000), usando ponto decimal.') from None
 
 
-def inspecionar(src, ff):
+class DivisaoCancelada(Exception):
+    """Cancelamento solicitado antes da publicação da pasta final."""
+
+
+def checar_cancelamento(cancelamento):
+    if cancelamento is not None and cancelamento.is_set():
+        raise DivisaoCancelada('Divisão cancelada; gravação original preservada.')
+
+
+@contextmanager
+def processo_cancelavel(cmd, cancelamento=None, **kwargs):
+    """Encerra somente o subprocesso desta divisão e aguarda sua saída."""
+    checar_cancelamento(cancelamento)
+    terminou = threading.Event()
+    with sp.Popen(cmd, **kwargs) as processo:
+        def vigiar():
+            while not terminou.wait(.05):
+                if cancelamento.is_set():
+                    try:
+                        processo.kill()
+                    except OSError:
+                        # Pode ter terminado naturalmente enquanto o cancelamento chegou.
+                        if processo.poll() is None:
+                            raise
+                    return
+
+        vigia = None
+        if cancelamento is not None:
+            vigia = threading.Thread(target=vigiar, daemon=True)
+            vigia.start()
+        try:
+            yield processo
+            checar_cancelamento(cancelamento)
+        except BaseException:
+            if processo.poll() is None:
+                processo.kill()
+            processo.wait()
+            raise
+        finally:
+            terminou.set()
+            if vigia is not None:
+                vigia.join()
+
+
+def executar_cancelavel(cmd, cancelamento=None, **kwargs):
+    if cancelamento is None:
+        return sp.run(cmd, **kwargs)
+    with processo_cancelavel(cmd, cancelamento, **kwargs) as processo:
+        stdout, stderr = processo.communicate()
+        return sp.CompletedProcess(cmd, processo.returncode, stdout, stderr)
+
+
+def inspecionar(src, ff, cancelamento=None):
     # Mantém o pacote portátil compatível: não exige um segundo binário (ffprobe).
-    info = sp.run([ff, '-hide_banner', '-nostdin', '-i', str(src)],
-                  stdout=sp.DEVNULL, stderr=sp.PIPE).stderr.decode(errors='replace')
+    info = executar_cancelavel([ff, '-hide_banner', '-nostdin', '-i', str(src)], cancelamento,
+                               stdout=sp.DEVNULL, stderr=sp.PIPE).stderr.decode(errors='replace')
     m = re.search(r'Duration: (\d+):(\d+):([\d.]+)', info)
     if not m:
         raise ValueError(f'Não consegui ler a duração de {src.name}. Confira se a gravação terminou.')
@@ -121,17 +175,27 @@ def alertas_temporais(intervalos, duracao_original):
     return alertas
 
 
-def sha256_arquivo(caminho):
+def sha256_arquivo(caminho, cancelamento=None):
     with caminho.open('rb') as arquivo:
-        return hashlib.file_digest(arquivo, 'sha256').hexdigest()
+        if cancelamento is None:
+            return hashlib.file_digest(arquivo, 'sha256').hexdigest()
+        digest = hashlib.sha256()
+        while True:
+            checar_cancelamento(cancelamento)
+            bloco = arquivo.read(1024 * 1024)
+            if not bloco:
+                break
+            digest.update(bloco)
+        checar_cancelamento(cancelamento)
+        return digest.hexdigest()
 
 
-def verificar_decodificacao(parte, ff):
+def verificar_decodificacao(parte, ff, cancelamento=None):
     # Decodifica somente para validar, sem gravar mídia ou alterar os codecs da saída.
     cmd = [ff, '-hide_banner', '-nostdin', '-v', 'error', '-xerror',
            '-err_detect', 'explode', '-i', str(parte), '-map', '0:V:0', '-map', '0:a?',
            '-f', 'null', '-']
-    if sp.run(cmd, stdout=sp.DEVNULL).returncode:
+    if executar_cancelavel(cmd, cancelamento, stdout=sp.DEVNULL).returncode:
         raise ValueError(f'Falha na verificação integral de {parte.name}. Nenhuma saída será publicada.')
 
 
@@ -148,37 +212,32 @@ def interpretar_progresso(valor, duracao, decorrido):
     return fracao, eta
 
 
-def executar_segmentacao(cmd, work, duracao, tentativa, progresso=None):
+def executar_segmentacao(cmd, work, duracao, tentativa, progresso=None, cancelamento=None):
     if progresso is None:
-        return sp.run(cmd, cwd=work).returncode
+        return executar_cancelavel(cmd, cancelamento, cwd=work).returncode
     fase = f'Divisão (tentativa {tentativa})'
     progresso(fase, 0., None)
     cmd = [arg for arg in cmd if arg != '-stats']
     cmd[1:1] = ['-nostats', '-progress', 'pipe:1']
     inicio = time.monotonic()
     maior = 0.
-    with sp.Popen(cmd, cwd=work, stdout=sp.PIPE, text=True, encoding='utf-8',
+    with processo_cancelavel(cmd, cancelamento, cwd=work, stdout=sp.PIPE, text=True, encoding='utf-8',
                   errors='replace') as processo:
-        try:
-            for linha in processo.stdout:
-                chave, sep, valor = linha.strip().partition('=')
-                if sep and chave == 'out_time_us':
-                    dado = interpretar_progresso(valor, duracao, time.monotonic() - inicio)
-                    if dado is not None and dado[0] >= maior:
-                        maior, eta = dado
-                        progresso(fase, maior, eta)
-            codigo = processo.wait()
-        except BaseException:
-            processo.kill()
-            processo.wait()
-            raise
+        for linha in processo.stdout:
+            chave, sep, valor = linha.strip().partition('=')
+            if sep and chave == 'out_time_us':
+                dado = interpretar_progresso(valor, duracao, time.monotonic() - inicio)
+                if dado is not None and dado[0] >= maior:
+                    maior, eta = dado
+                    progresso(fase, maior, eta)
+        codigo = processo.wait()
     if codigo == 0:
         progresso(fase, 1., 0.)
     return codigo
 
 
 def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=False, *,
-            notificar=None, progresso=None):
+            notificar=None, progresso=None, cancelamento=None):
     """Divide localmente, mantendo o primeiro vídeo e todas as faixas de áudio."""
     def emitir(mensagem):
         if notificar is None:
@@ -186,13 +245,14 @@ def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=F
         else:
             notificar(mensagem)
 
+    checar_cancelamento(cancelamento)
     if isinstance(limite, bool) or not isinstance(limite, int) or limite <= 0:
         raise ValueError('O limite deve ser um número inteiro positivo de bytes.')
     src = Path(src).resolve()
     if not src.is_file() or not src.stat().st_size:
         raise ValueError('Escolha uma gravação existente e não vazia.')
     estado = src.stat()
-    dur, video, audios = inspecionar(src, ff)
+    dur, video, audios = inspecionar(src, ff, cancelamento)
     size = estado.st_size
     base = Path(destino).resolve() if destino is not None else src.parent
     if not base.is_dir():
@@ -205,6 +265,7 @@ def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=F
     lista = work / 'segmentos.csv'
     try:
         for tentativa in range(10):
+            checar_cancelamento(cancelamento)
             emitir(f'Dividindo sem recomprimir | intervalo alvo {tempo:.2f} s')
             cmd = [ff, '-hide_banner', '-nostdin', '-loglevel', 'error', '-stats', '-xerror',
                    '-i', str(src), '-map', '0:V:0', '-map', '0:a?', '-c', 'copy',
@@ -212,7 +273,7 @@ def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=F
                    '-reset_timestamps', '1', '-segment_format_options', 'movflags=+faststart',
                    '-segment_list', lista.name, '-segment_list_type', 'csv', '-segment_list_size', '0',
                    'SEV-%04d.mp4']
-            if executar_segmentacao(cmd, work, dur, tentativa + 1, progresso):
+            if executar_segmentacao(cmd, work, dur, tentativa + 1, progresso, cancelamento):
                 raise ValueError('Falha no FFmpeg. Confira o espaço livre e os codecs de todas as faixas; não há conversão automática.')
             partes = sorted(work.glob('SEV-*.mp4'), key=lambda p: int(p.stem.split('-')[1]))
             if not partes or any(p.stat().st_size == 0 for p in partes):
@@ -236,19 +297,20 @@ def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=F
         if progresso:
             progresso('Validação das partes', 0., None)
         for ordem, (p, (inicio, fim)) in enumerate(zip(partes, intervalos), 1):
-            duracao_parte, video_parte, audios_parte = inspecionar(p, ff)
+            checar_cancelamento(cancelamento)
+            duracao_parte, video_parte, audios_parte = inspecionar(p, ff, cancelamento)
             if video_parte != video or audios_parte != audios:
                 raise ValueError(f'Fluxos de vídeo ou áudio divergentes em {p.name}. Nenhuma saída será publicada.')
             if verificar_integridade:
                 emitir(f'Validando decodificação: {p.name}')
-                verificar_decodificacao(p, ff)
+                verificar_decodificacao(p, ff, cancelamento)
             tamanho = p.stat().st_size
             registros.append({
                 'ordem': ordem, 'arquivo': p.name, 'tamanho_bytes': tamanho,
                 'inicio_segmento_s': inicio, 'fim_segmento_s': fim,
                 'duracao_segmento_s': round(fim - inicio, 6),
                 'duracao_container_s': duracao_parte,
-                'sha256': sha256_arquivo(p),
+                'sha256': sha256_arquivo(p, cancelamento),
             })
             emitir(f'{p.name} | {tamanho / 1e6:.2f} MB')
             if progresso:
@@ -272,6 +334,7 @@ def dividir(src, ff, limite=LIMITE_PADRAO, destino=None, verificar_integridade=F
         atual = src.stat()
         if (atual.st_size, atual.st_mtime_ns) != (size, estado.st_mtime_ns):
             raise ValueError('A gravação mudou durante a divisão. Finalize a gravação antes de tentar novamente.')
+        checar_cancelamento(cancelamento)
         # Publica a pasta inteira somente depois de validar todas as partes.
         dest = work.with_name(work.name.replace('SEV_temp_', 'SEV_Partes_', 1))
         if dest.exists():

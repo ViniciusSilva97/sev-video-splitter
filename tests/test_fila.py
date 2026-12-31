@@ -2,7 +2,8 @@ import unittest
 from pathlib import Path
 from threading import Event
 
-from fila import Configuracao, Trabalho, executar_fila
+from dividir import DivisaoCancelada
+from fila import Configuracao, Trabalho, executar_fila, executar_verificacao
 
 
 class TestFila(unittest.TestCase):
@@ -16,7 +17,7 @@ class TestFila(unittest.TestCase):
     def emitir(self, *evento):
         self.eventos.append(evento)
 
-    def processar(self, arquivo, ff, limite, destino, verificar, *, notificar, progresso):
+    def processar(self, arquivo, ff, limite, destino, verificar, *, notificar, progresso, cancelamento):
         self.chamadas.append((arquivo, ff, limite, destino, verificar))
         notificar('Etapa de teste')
         progresso('Divisão', .5, 3.)
@@ -58,6 +59,29 @@ class TestFila(unittest.TestCase):
         self.rodar(preparar=lambda: self.fail('Não deve preparar o FFmpeg'))
         self.assertEqual(self.chamadas, [])
         self.assertEqual(len(self.eventos), 1)
+
+    def test_cancelamento_distingue_atual_de_pendentes(self):
+        cancelar = Event()
+        def processar(*args, **kwargs):
+            self.assertIs(kwargs['cancelamento'], cancelar)
+            cancelar.set()
+            raise DivisaoCancelada('Cancelado')
+        executar_fila(self.trabalhos, self.config, self.parar, self.emitir,
+                       preparar=lambda: 'ffmpeg', processar=processar, cancelar=cancelar)
+        self.assertIn(('cancelado', '1', 'Cancelado'), self.eventos)
+        self.assertFalse(any(e[1] in ('2', '3') for e in self.eventos))
+        self.assertEqual(self.eventos[-1][0], 'fim')
+
+    def test_verificacao_resultado_e_falha(self):
+        executar_verificacao(Path('saida'), self.emitir, conferir=lambda _: (2, ['Parte ausente']))
+        self.assertEqual(self.eventos, [('verificacao_resultado', '', (2, ['Parte ausente'])),
+                                        ('verificacao_fim', '', '')])
+        self.eventos.clear()
+        def falhar(_):
+            raise ValueError('Manifesto inválido')
+        executar_verificacao(Path('saida'), self.emitir, conferir=falhar)
+        self.assertEqual(self.eventos, [('verificacao_erro', '', 'Manifesto inválido'),
+                                        ('verificacao_fim', '', '')])
 
     def test_falha_do_motor_libera_fila(self):
         def preparar():
