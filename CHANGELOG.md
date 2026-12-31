@@ -1,5 +1,19 @@
 # Histórico
 
+## 1.2 — em desenvolvimento
+- Primeira interface desktop Tkinter com seleção múltipla, fila sequencial, configuração, log, status e abertura de saída.
+- Progresso por arquivos processados e parada segura após a gravação atual.
+- Orquestrador separado da interface, com testes de falhas, ordem, configuração e parada.
+- Motor 1.1 emite notificações de etapa para a interface sem alterar o modo de terminal.
+- Lançador Windows detecta Python 3.11+ com Tcl/Tk usando `py -3` ou `python`, sem exigir 3.13.
+- Progresso real de cada tentativa FFmpeg, ETA parcial e progresso de validação, além da barra da fila.
+- Perfis padrão e personalizados de limite e verificação, persistidos localmente sem caminhos de gravações.
+- Abertura da interface anterior confirmada pelo usuário em Windows/Python 3.15.3 via PowerShell; novo lançador e recursos ainda precisam de homologação.
+
+- Cancelamento do arquivo atual na interface: encerra subprocessos da divisão, verifica cancelamento durante hashes, limpa temporários e mantém pendências.
+- Verificador independente do manifesto integrado à interface, com resultado e divergências no log.
+- Testes de cancelamento real, processo sem saída, retomada e verificador em segundo plano.
+
 ## 1.1 — em desenvolvimento
 - Copia todas as faixas de áudio compatíveis com MP4, sem misturá-las ou recodificá-las.
 - Limite configurável por `--limite-mb` e pasta existente por `--destino`, com 450 MB como padrão.

@@ -28,3 +28,17 @@ A verificação não altera os vídeos, mas não garante sincronismo exato de ca
 Após copiar as partes, arraste a pasta SEV_Partes_... para Verificar.cmd
 para conferir nomes, ordem, tamanho e SHA-256 contra o manifesto.
 O verificador não altera os arquivos nem exige FFmpeg.
+
+Interface gráfica experimental (1.2): instale Python 3.11 ou superior completo com Tcl/Tk
+e execute SEV-Video-Splitter.cmd para selecionar e processar uma fila de vídeos.
+O Python embarcado do pacote anterior ainda funciona apenas nos lançadores
+de terminal. Parar após atual conclui a gravação em processamento.
+
+O novo lançador detecta Python automaticamente. Selecione um perfil padrão ou
+salve seu próprio perfil. As barras mostram o progresso da tentativa atual
+e da fila; a estimativa da tentativa não inclui as etapas posteriores.
+
+Cancelar atual interrompe a divisão atual e para a fila (originais e partes
+já publicadas permanecem). Parar após atual termina a divisão normalmente.
+Verificar partes confere nomes, tamanhos e SHA-256 de uma pasta selecionada,
+em segundo plano, sem FFmpeg.

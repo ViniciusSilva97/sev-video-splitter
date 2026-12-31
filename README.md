@@ -13,6 +13,53 @@ Divisor de lives do SEV Games para preparar gravações grandes para edição, s
 - Gera `manifesto.json` com ordem, tamanho, timestamps reais dos segmentos, codecs e SHA-256 de cada parte.
 - Valida a lista de segmentos e sinaliza diferenças de continuidade temporal; opcionalmente decodifica todas as partes para detectar erros.
 
+## Versão 1.2 em desenvolvimento — interface desktop
+
+A interface experimental usa a mesma base de divisão 1.1. Instale Python 3.11 ou superior x64 completo com Tcl/Tk e execute `SEV-Video-Splitter.cmd` ou:
+
+```powershell
+py -3 interface.py
+```
+
+Selecione vários vídeos, configure o limite/destino e inicie a fila. A divisão usa
+o mesmo motor local e mantém as faixas de áudio. Cada gravação tem uma saída
+independente. A barra da fila informa o número de arquivos processados (incluindo falhas).
+A barra individual acompanha o tempo de mídia reportado pelo FFmpeg em cada tentativa
+de divisão, e estima o tempo restante dessa tentativa quando existe amostragem suficiente.
+Ela reinicia quando há novos cortes para respeitar o limite e, posteriormente, mostra
+a quantidade de partes validadas. A ETA não inclui novas tentativas, verificação ou hash. Uma falha individual não
+interrompe as outras gravações. Após a execução, abra a saída selecionada ou
+reinicie a fila para tentar novamente os itens pendentes, cancelados e com falha.
+
+O botão **Parar após atual** evita começar o próximo arquivo, mas permite que
+o atual termine. **Cancelar atual** interrompe o processamento em andamento
+e para a fila; o motor encerra apenas o subprocesso FFmpeg da divisão, aguarda
+sua saída e descarta a pasta temporária. O original e as saídas já concluídas
+são preservados. A fila mantém as pendências e permite reiniciar. Se o pedido
+chegar depois da publicação final, a saída completa é mantida. Durante o
+download inicial do FFmpeg ou operações de disco bloqueadas, o cancelamento
+pode aguardar a etapa em execução; não feche o console à força.
+
+Use **Verificar partes** para selecionar uma pasta com manifesto.json,
+inclusive uma pasta copiada de outro computador. A conferência funciona
+em segundo plano, sem FFmpeg, verifica ordem, nomes, tamanho e SHA-256 e
+mostra resultado e divergências no registro de atividade. Não modifica
+os arquivos. A conferência não pode ser interrompida pela interface nesta
+versão; aguarde sua conclusão antes de fechar a janela ou iniciar uma fila.
+O Python embeddable não inclui Tcl/Tk; o ZIP portátil anterior continua
+compatível com os lançadores de terminal, mas a interface exige Python completo.
+O lançador detecta Python 3.11+ com Tkinter por `py -3` e, como alternativa,
+por `python`. Exibe mensagem se nenhum funcionar. A abertura da versão anterior
+foi confirmada pelo usuário no Windows com Python 3.15.3 via PowerShell; este
+novo lançador ainda precisa de homologação em Windows.
+
+Escolha um perfil padrão (100, 250, 450 MB ou 1 GB, além de conferência integral).
+Para salvar um perfil próprio, configure limite e verificação e clique em
+**Salvar perfil**. Os perfis são gravados em `%LOCALAPPDATA%\SEV-Video-Splitter\perfis.json`
+no Windows, sem nomes ou caminhos das gravações. O destino continua independente.
+Por enquanto não há arrastar e soltar dentro da janela. A interface ainda requer
+homologação visual e funcional em Windows real.
+
 ## Como usar no Windows 10/11 x64
 
 **Pacote portátil original:** extraia o ZIP completo, substitua os arquivos de código pelos desta versão e abra `Dividir.cmd` para escolher a gravação. Também é possível arrastar o arquivo para o lançador (limite padrão).
@@ -86,7 +133,7 @@ A opção `--verificar-integridade` decodifica todos os fluxos selecionados de c
 - Cortes nos quadros-chave podem variar em duração; é possível falhar quando não existe corte válido abaixo do limite.
 - Para saída MP4, prefira H.264/AAC. Não há conversão automática nem descarte silencioso de faixas incompatíveis; a divisão falha nesses casos. Legendas, dados e outros vídeos não são copiados.
 - A verificação padrão examina cabeçalhos, codecs, lista temporal e hashes; somente o modo opcional decodifica integralmente as partes. Nem a decodificação nem os avisos temporais garantem sincronismo exato de todas as faixas ou preservação de todos os metadados (por exemplo, nomes de faixas). Os timestamps são relativos à linha temporal do muxer, não timecodes absolutos do OBS. Confira as faixas no editor.
-- Fechar a janela à força ou uma queda de energia pode deixar uma pasta `SEV_temp_...`; ela não contém o original. As configurações são feitas por linha de comando; não há interface gráfica de configurações ainda.
+- Fechar a janela à força ou uma queda de energia pode deixar uma pasta `SEV_temp_...`; ela não contém o original. Na 1.1, as configurações são feitas por linha de comando; a 1.2 traz uma interface experimental.
 - O repositório guarda apenas código e documentação, não os binários portáteis, gravações, memes ou arquivos de edição.
 
 ## Desenvolvimento
@@ -97,6 +144,6 @@ Para rodar os testes automatizados, instale FFmpeg (com libx264 e AAC) e FFprobe
 python -m unittest discover -s tests -v
 ```
 
-Os testes geram arquivos sintéticos temporários e conferem limite, ordem, duração aproximada, streams (inclusive seis faixas como no OBS), preservação do original, destino, argumentos, falhas, cancelamento, manifesto, hashes dos pacotes do exemplo multifaixa, avisos de continuidade e decodificação integral. Também há testes do empacotador e verificador independente. Não exigem gravações do canal.
+Os testes geram arquivos sintéticos temporários e conferem limite, ordem, duração aproximada, streams (inclusive seis faixas como no OBS), preservação do original, destino, argumentos, falhas, cancelamento, manifesto, hashes dos pacotes do exemplo multifaixa, avisos de continuidade e decodificação integral. Também há testes do empacotador, verificador independente, orquestrador da fila, perfis locais, cálculo de progresso e integração das notificações do motor. Não exigem gravações do canal.
 
 Veja [ROADMAP.md](ROADMAP.md) e [CHANGELOG.md](CHANGELOG.md).
